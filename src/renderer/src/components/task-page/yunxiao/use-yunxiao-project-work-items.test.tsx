@@ -33,6 +33,7 @@ function workItem(id: string, serialNumber: string, title: string): YunxiaoWorkI
 }
 
 beforeEach(() => {
+  localStorage.clear()
   vi.mocked(yunxiaoListProjects).mockResolvedValue([beta, alpha])
   vi.mocked(yunxiaoListWorkItems).mockResolvedValue([
     workItem('one', 'BUG-1024', 'Fix login timeout'),
@@ -47,6 +48,32 @@ afterEach(() => {
 })
 
 describe('useYunxiaoProjectWorkItems', () => {
+  it('preserves selection while reordering and restores order across refreshes and remounts', async () => {
+    const args = {
+      connected: true,
+      status: { connected: true, viewer: { userId: 'me', displayName: 'Me', email: null } },
+      selectedAccountId: 'account-a',
+      sourceContext: null,
+      listRefreshNonce: 0
+    }
+    const { result, unmount } = renderHook(() => useYunxiaoProjectWorkItems(args))
+    await waitFor(() => expect(result.current.projects).toHaveLength(2))
+    act(() => result.current.reorderProjects(['account-a:beta', 'account-a:alpha']))
+    expect(result.current.projects).toEqual([beta, alpha])
+    expect(result.current.activeProject).toEqual(alpha)
+
+    const gamma = { id: 'gamma', name: 'Gamma', accountId: 'account-a' }
+    vi.mocked(yunxiaoListProjects).mockResolvedValue([gamma, alpha, beta])
+    act(() => result.current.refresh())
+    await waitFor(() => expect(result.current.projects).toEqual([beta, alpha, gamma]))
+    expect(result.current.activeProject).toEqual(alpha)
+    unmount()
+
+    const restored = renderHook(() => useYunxiaoProjectWorkItems(args))
+    await waitFor(() => expect(restored.result.current.projects).toEqual([beta, alpha, gamma]))
+    expect(restored.result.current.activeProject).toEqual(beta)
+  })
+
   it('loads all projects and requests assigned work from the active project only', async () => {
     const { result } = renderHook(() =>
       useYunxiaoProjectWorkItems({

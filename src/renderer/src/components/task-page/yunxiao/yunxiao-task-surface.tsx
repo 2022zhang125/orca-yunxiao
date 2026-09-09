@@ -5,54 +5,24 @@ import { TaskPageYunxiaoWorkItemList } from '@/components/task-page-yunxiao-work
 import { formatRelativeTime } from '@/components/task-page-source-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { YunxiaoConnectDialog } from '@/components/yunxiao-connect-dialog'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import { useTaskPageYunxiao } from './use-task-page-yunxiao'
-import { getYunxiaoProjectKey } from './yunxiao-project-work-items'
+import { YunxiaoProjectTabs } from './yunxiao-project-tabs'
 
 function YunxiaoFilters({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }) {
   return (
     <div className="mt-3 rounded-md rounded-b-none border border-border/50 bg-muted/50 px-3 pt-2 pb-3 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
-        <Tabs
-          value={model.activeProjectKey ?? ''}
-          onValueChange={(value) => model.setActiveProjectKey(value)}
-          className="min-w-0 flex-1 gap-0"
-        >
-          <div className="scrollbar-sleek overflow-x-auto pb-1">
-            <TabsList
-              variant="line"
-              className="h-8 min-w-max justify-start p-0"
-              aria-label={translate(
-                'auto.components.TaskPage.yunxiao_project_tabs',
-                '云效 projects'
-              )}
-            >
-              {model.projects.map((project) => (
-                <TabsTrigger
-                  key={getYunxiaoProjectKey(project)}
-                  value={getYunxiaoProjectKey(project)}
-                  className="h-8 max-w-56 px-3 text-xs"
-                  title={
-                    project.organizationName
-                      ? `${project.organizationName} / ${project.name}`
-                      : project.name
-                  }
-                >
-                  <span className="truncate">{project.name}</span>
-                  {model.selectedAccountId === 'all' && project.organizationName ? (
-                    <span className="truncate text-[10px] text-muted-foreground">
-                      {project.organizationName}
-                    </span>
-                  ) : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        <YunxiaoProjectTabs
+          projects={model.projects}
+          activeProjectKey={model.activeProjectKey}
+          showOrganization={model.selectedAccountId === 'all'}
+          onSelect={model.setActiveProjectKey}
+          onReorder={model.reorderProjects}
+        />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

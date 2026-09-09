@@ -17,6 +17,12 @@ import {
   normalizeYunxiaoProjects
 } from './yunxiao-project-work-items'
 
+import {
+  loadYunxiaoProjectOrder,
+  orderYunxiaoProjects,
+  saveYunxiaoProjectOrder
+} from './yunxiao-project-order'
+
 const YUNXIAO_ITEM_LIMIT = 100
 
 type UseYunxiaoProjectWorkItemsArgs = {
@@ -44,6 +50,27 @@ export function useYunxiaoProjectWorkItems({
   const [searchInput, setSearchInput] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
   const [refreshNonce, setRefreshNonce] = useState(0)
+  const orderScope = JSON.stringify([
+    sourceContext?.hostId ?? 'local',
+    selectedAccountId,
+    status.viewer?.userId
+  ])
+  const persistedOrder = useMemo(() => loadYunxiaoProjectOrder(orderScope), [orderScope])
+  const [sessionOrders, setSessionOrders] = useState<Record<string, string[]>>({})
+  const order = sessionOrders[orderScope] ?? persistedOrder
+  const orderedProjects = useMemo(() => orderYunxiaoProjects(projects, order), [projects, order])
+  const reorderProjects = useCallback(
+    (keys: string[]) => {
+      setActiveProjectKey(
+        (current) =>
+          current ?? (orderedProjects[0] ? getYunxiaoProjectKey(orderedProjects[0]) : null)
+      )
+      const next = orderYunxiaoProjects(projects, keys).map(getYunxiaoProjectKey)
+      setSessionOrders((current) => ({ ...current, [orderScope]: next }))
+      saveYunxiaoProjectOrder(orderScope, next)
+    },
+    [orderScope, orderedProjects, projects]
+  )
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setAppliedSearch(searchInput), TASK_SEARCH_DEBOUNCE_MS)
@@ -69,9 +96,7 @@ export function useYunxiaoProjectWorkItems({
         setActiveProjectKey((current) =>
           current && nextProjects.some((project) => getYunxiaoProjectKey(project) === current)
             ? current
-            : nextProjects[0]
-              ? getYunxiaoProjectKey(nextProjects[0])
-              : null
+            : null
         )
       })
       .catch((reason: unknown) => {
@@ -92,8 +117,11 @@ export function useYunxiaoProjectWorkItems({
   }, [connected, listRefreshNonce, refreshNonce, selectedAccountId, sourceContext])
 
   const activeProject = useMemo(
-    () => projects.find((project) => getYunxiaoProjectKey(project) === activeProjectKey) ?? null,
-    [activeProjectKey, projects]
+    () =>
+      orderedProjects.find((project) => getYunxiaoProjectKey(project) === activeProjectKey) ??
+      orderedProjects[0] ??
+      null,
+    [activeProjectKey, orderedProjects]
   )
 
   useEffect(() => {
@@ -151,9 +179,10 @@ export function useYunxiaoProjectWorkItems({
   const refresh = useCallback(() => setRefreshNonce((value) => value + 1), [])
 
   return {
-    projects,
+    projects: orderedProjects,
+    reorderProjects,
     activeProject,
-    activeProjectKey,
+    activeProjectKey: activeProject ? getYunxiaoProjectKey(activeProject) : null,
     setActiveProjectKey,
     workItems,
     loading: projectsLoading || workItemsLoading,

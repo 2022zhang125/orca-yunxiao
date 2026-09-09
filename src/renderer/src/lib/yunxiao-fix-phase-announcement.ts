@@ -1,5 +1,6 @@
 import {
-  summarizeFixPhase,
+  inferYunxiaoFixPhase,
+  isYunxiaoFixPhase,
   type YunxiaoFixPhase
 } from '../components/task-page-yunxiao-fix-progress'
 import type { AgentDotState } from '@/components/AgentStateDot'
@@ -24,20 +25,19 @@ export function yunxiaoFixPhaseToastId(worktreeId: string): string {
   return `yunxiao-fix-phase:${worktreeId}`
 }
 
-/**
- * Reads agent rows as a phase observation.
- *
- * An empty row list is absence of evidence rather than a phase: tabs hydrate
- * late, retained `done` snapshots get pruned, and closing a terminal empties the
- * list for a tick. The Tasks row reads that as "just launched" (nothing else can
- * be shown in a cell), but announcing it would toast a fix "running again" that
- * never restarted — so here it holds whatever was last seen instead.
- */
+// Missing agent evidence falls back only to an explicitly persisted native status.
 export function observeYunxiaoFixPhase(
-  states: readonly AgentDotState[]
+  states: readonly AgentDotState[],
+  workspaceStatus?: string
 ): YunxiaoFixPhaseObservation {
-  if (states.length === 0) {
+  if (workspaceStatus === 'completed') {
+    return { phase: 'completed' }
+  }
+  if (states.includes('unverifiable')) {
     return { phase: null }
   }
-  return { phase: summarizeFixPhase(states) }
+  return {
+    phase:
+      inferYunxiaoFixPhase(states) ?? (isYunxiaoFixPhase(workspaceStatus) ? workspaceStatus : null)
+  }
 }

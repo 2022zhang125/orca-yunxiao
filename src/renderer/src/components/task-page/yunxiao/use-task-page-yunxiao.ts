@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
-import { indexFixWorktreesByWorkItem } from '@/components/task-page-yunxiao-fix-progress'
+import { useYunxiaoFixWorktrees } from '@/hooks/use-yunxiao-fix-worktrees'
 import type { YunxiaoDefectAttachment } from '@/components/task-page-yunxiao-defect-report'
 import { getTaskPageRepoSourceContext } from '@/components/task-page-source-context'
 import { useDeferredLoadingIndicator } from '@/hooks/use-deferred-loading-indicator'
@@ -57,7 +57,7 @@ export function useTaskPageYunxiao() {
   const settings = useAppStore((state) => state.settings)
   const repos = useAppStore((state) => state.repos)
   const openModal = useAppStore((state) => state.openModal)
-  const worktreesByRepo = useAppStore((state) => state.worktreesByRepo)
+  const fixWorktrees = useYunxiaoFixWorktrees()
   const yunxiaoStatus = useAppStore((state) => state.yunxiaoStatus)
   const yunxiaoStatusChecked = useAppStore((state) => state.yunxiaoStatusChecked)
   const yunxiaoStatusContextKey = useAppStore((state) => state.yunxiaoStatusContextKey)
@@ -102,13 +102,11 @@ export function useTaskPageYunxiao() {
 
   const fixWorktreeIdBySerial = useMemo(() => {
     const result = new Map<string, string>()
-    for (const [serial, worktree] of indexFixWorktreesByWorkItem(
-      Object.values(worktreesByRepo).flat()
-    )) {
+    for (const [serial, worktree] of fixWorktrees) {
       result.set(serial, worktree.id)
     }
     return result
-  }, [worktreesByRepo])
+  }, [fixWorktrees])
 
   useEffect(() => {
     if (!statusReady) {
@@ -233,6 +231,7 @@ export function useTaskPageYunxiao() {
     status: yunxiaoStatus,
     selectedAccountId,
     projects: projectWorkItems.projects,
+    reorderProjects: projectWorkItems.reorderProjects,
     activeProject: projectWorkItems.activeProject,
     activeProjectKey: projectWorkItems.activeProjectKey,
     setActiveProjectKey: projectWorkItems.setActiveProjectKey,

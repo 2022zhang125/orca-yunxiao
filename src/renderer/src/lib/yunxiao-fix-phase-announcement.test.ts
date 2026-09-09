@@ -9,14 +9,16 @@ describe('yunxiao fix phase observation', () => {
   })
 
   it('carries the phase its rows show', () => {
-    expect(observeYunxiaoFixPhase(['working'])).toEqual({ phase: 'working' })
-    expect(observeYunxiaoFixPhase(['working', 'waiting'])).toEqual({ phase: 'attention' })
+    expect(observeYunxiaoFixPhase(['working'])).toEqual({ phase: 'in-progress' })
+    expect(observeYunxiaoFixPhase(['working', 'waiting'])).toEqual({ phase: 'in-review' })
   })
 
-  it('reads a workspace whose sessions all ended as finished', () => {
-    expect(observeYunxiaoFixPhase(['done', 'done'])).toEqual({ phase: 'done' })
-    expect(observeYunxiaoFixPhase(['done', 'interrupted'])).toEqual({ phase: 'done' })
-    expect(observeYunxiaoFixPhase(['idle'])).toEqual({ phase: 'done' })
+  it('requests review when sessions end without claiming completion', () => {
+    expect(observeYunxiaoFixPhase(['done', 'done'])).toEqual({ phase: 'in-review' })
+    expect(observeYunxiaoFixPhase(['done', 'interrupted'])).toEqual({ phase: 'in-review' })
+    expect(observeYunxiaoFixPhase(['idle'])).toEqual({ phase: null })
+    expect(observeYunxiaoFixPhase(['unverifiable'], 'in-progress')).toEqual({ phase: null })
+    expect(observeYunxiaoFixPhase([], 'completed')).toEqual({ phase: 'completed' })
   })
 })
 

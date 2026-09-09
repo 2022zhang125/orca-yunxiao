@@ -22,6 +22,23 @@ function worktree(overrides: Partial<Worktree> & { id: string }): Worktree {
 }
 
 describe('yunxiao fix workspace lookup', () => {
+  it('recognizes native linked task references used by folder workspaces', () => {
+    const index = indexFixWorktreesByWorkItem([
+      worktree({
+        id: 'folder:fix',
+        linkedWorkItem: {
+          provider: 'yunxiao',
+          type: 'issue',
+          number: 0,
+          title: 'Fix',
+          url: '',
+          yunxiaoIdentifier: 'BUG-42'
+        }
+      })
+    ])
+    expect(index.get('BUG-42')?.id).toBe('folder:fix')
+  })
+
   it('indexes a workspace by the defect serial its create stamped', () => {
     const index = indexFixWorktreesByWorkItem([
       worktree({ id: 'wt-1', linkedYunxiaoWorkItem: 'RTOH-76' }),
@@ -48,25 +65,34 @@ describe('yunxiao fix workspace lookup', () => {
 })
 
 describe('yunxiao fix phase', () => {
-  it('reports work while any agent is still running', () => {
-    expect(summarizeFixPhase(['working'])).toBe('working')
-    expect(summarizeFixPhase(['working', 'idle'])).toBe('working')
+  it('uses native Todo before the agent starts', () => {
+    expect(summarizeFixPhase([])).toBe('todo')
+    expect(summarizeFixPhase(['idle'], 'todo')).toBe('todo')
   })
 
-  it('lets a blocked agent outrank a busy one, so a stalled fix is not hidden', () => {
-    expect(summarizeFixPhase(['working', 'waiting'])).toBe('attention')
-    expect(summarizeFixPhase(['working', 'blocked'])).toBe('attention')
-    expect(summarizeFixPhase(['permission'])).toBe('attention')
+  it('keeps working and monitoring agents in progress', () => {
+    expect(summarizeFixPhase(['working', 'done'])).toBe('in-progress')
+    expect(summarizeFixPhase(['monitoring'])).toBe('in-progress')
   })
 
-  it('treats a workspace whose sessions all ended as finished', () => {
-    expect(summarizeFixPhase(['done'])).toBe('done')
-    expect(summarizeFixPhase(['idle', 'interrupted'])).toBe('done')
+  it.each(['waiting', 'blocked', 'permission', 'interrupted', 'failed', 'done'] as const)(
+    'sends %s to review instead of declaring the fix completed',
+    (state) => expect(summarizeFixPhase([state], 'in-progress')).toBe('in-review')
+  )
+
+  it('keeps attention visible when a second agent is working', () => {
+    expect(summarizeFixPhase(['working', 'waiting'])).toBe('in-review')
   })
 
-  it('reads an empty workspace as still launching, not as finished', () => {
-    // A finished session leaves a retained 'done' row; only a fix whose agent
-    // has not started reporting yet is truly empty.
-    expect(summarizeFixPhase([])).toBe('working')
+  it('preserves native status when evidence is empty, idle or unverifiable', () => {
+    expect(summarizeFixPhase([], 'in-review')).toBe('in-review')
+    expect(summarizeFixPhase(['idle'], 'in-progress')).toBe('in-progress')
+    expect(summarizeFixPhase(['done', 'unverifiable'], 'in-progress')).toBe('in-progress')
+  })
+
+  it('requires explicit native completion for Done', () => {
+    expect(summarizeFixPhase(['done'], 'in-progress')).toBe('in-review')
+    expect(summarizeFixPhase([], 'completed')).toBe('completed')
+    expect(summarizeFixPhase(['working'], 'completed')).toBe('completed')
   })
 })

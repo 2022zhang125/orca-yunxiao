@@ -1,41 +1,22 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
-import { useWorktreeAgentRows } from '@/components/sidebar/useWorktreeAgentRows'
-import { getAgentDotState } from '@/components/sidebar/worktree-card-agent-summary'
-import {
-  indexFixWorktreesByWorkItem,
-  type YunxiaoFixPhase
-} from '@/components/task-page-yunxiao-fix-progress'
+import { useYunxiaoFixWorkflow } from '@/hooks/use-yunxiao-fix-workflow'
+import type { YunxiaoFixPhase } from '@/components/task-page-yunxiao-fix-progress'
+import { useYunxiaoFixWorktrees } from '@/hooks/use-yunxiao-fix-worktrees'
 import { translate } from '@/i18n/i18n'
-import {
-  YUNXIAO_FIX_PHASE_SETTLE_MS,
-  observeYunxiaoFixPhase,
-  yunxiaoFixPhaseToastId
-} from '@/lib/yunxiao-fix-phase-announcement'
-import { useAppStore } from '@/store'
+import { yunxiaoFixPhaseToastId } from '@/lib/yunxiao-fix-phase-announcement'
+import type { Worktree } from '../../../shared/worktree/types'
 
 function FixPhaseToastWatcher({
-  worktreeId,
+  worktree,
   serialNumber
 }: {
-  worktreeId: string
+  worktree: Worktree
   serialNumber: string
 }): null {
-  const agentRows = useWorktreeAgentRows(worktreeId)
-  // The phase is all we announce: the workspace is never removed automatically —
-  // even a finished fix is left for the user to review and delete by hand.
-  const observedPhase = observeYunxiaoFixPhase(agentRows.map(getAgentDotState)).phase
-  const [settledPhase, setSettledPhase] = useState<YunxiaoFixPhase | null>(null)
-  useEffect(() => {
-    if (observedPhase === null || observedPhase === settledPhase) {
-      return
-    }
-    // A reading that flips again inside the window cancels this commit, so only
-    // a phase that actually holds is ever announced.
-    const timer = setTimeout(() => setSettledPhase(observedPhase), YUNXIAO_FIX_PHASE_SETTLE_MS)
-    return () => clearTimeout(timer)
-  }, [observedPhase, settledPhase])
+  const worktreeId = worktree.id
+  const settledPhase = useYunxiaoFixWorkflow(worktree)
   const previousPhase = useRef<YunxiaoFixPhase | null>(null)
   useEffect(() => {
     if (settledPhase === null) {
@@ -51,22 +32,29 @@ function FixPhaseToastWatcher({
     // One toast per workspace: a later phase replaces the message in place
     // rather than stacking another card under it.
     const options = { id: yunxiaoFixPhaseToastId(worktreeId) }
-    if (settledPhase === 'attention') {
+    if (settledPhase === 'in-review') {
       toast.warning(
         translate(
-          'auto.components.TaskPage.yunxiao_toast_fix_attention',
-          '{{value0}} fix needs your input',
+          'auto.components.TaskPage.yunxiao_toast_fix_in_review',
+          '{{value0}} fix needs review or input',
           { value0: serialNumber }
         ),
         options
       )
-    } else if (settledPhase === 'done') {
+    } else if (settledPhase === 'completed') {
       toast.success(
         translate(
-          'auto.components.TaskPage.yunxiao_toast_fix_done',
-          '{{value0}} fix finished — review and merge the workspace',
+          'auto.components.TaskPage.yunxiao_toast_fix_completed',
+          '{{value0}} fix marked Done',
           { value0: serialNumber }
         ),
+        options
+      )
+    } else if (settledPhase === 'todo') {
+      toast.info(
+        translate('auto.components.TaskPage.yunxiao_toast_fix_todo', '{{value0}} fix is queued', {
+          value0: serialNumber
+        }),
         options
       )
     } else {
@@ -92,19 +80,11 @@ function FixPhaseToastWatcher({
  * review and delete by hand.
  */
 export function YunxiaoFixPhaseToasts(): React.JSX.Element {
-  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
-  const fixWorktrees = useMemo(
-    () => [...indexFixWorktreesByWorkItem(Object.values(worktreesByRepo).flat()).entries()],
-    [worktreesByRepo]
-  )
+  const fixWorktrees = useYunxiaoFixWorktrees()
   return (
     <>
-      {fixWorktrees.map(([serialNumber, worktree]) => (
-        <FixPhaseToastWatcher
-          key={worktree.id}
-          worktreeId={worktree.id}
-          serialNumber={serialNumber}
-        />
+      {[...fixWorktrees].map(([serialNumber, worktree]) => (
+        <FixPhaseToastWatcher key={worktree.id} worktree={worktree} serialNumber={serialNumber} />
       ))}
     </>
   )

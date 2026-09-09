@@ -1,15 +1,9 @@
 import type { AgentDotState } from '@/components/AgentStateDot'
 import type { Worktree } from '../../../shared/worktree/types'
 import type { YunxiaoWorkItem } from '../../../shared/yunxiao-types'
+import { DEFAULT_WORKSPACE_STATUSES } from '../../../shared/workspace-statuses'
 
-/**
- * What the row shows once a fix workspace exists for the defect.
- *
- * `attention` collapses every state where Claude has stopped and is waiting on
- * the user — a prompt, a permission, an interrupt — because the row's job is to
- * say "this one needs you", not to reproduce the agent panel's vocabulary.
- */
-export type YunxiaoFixPhase = 'working' | 'attention' | 'done'
+export type YunxiaoFixPhase = (typeof DEFAULT_WORKSPACE_STATUSES)[number]['id']
 
 export type YunxiaoFixProgress = {
   worktreeId: string
@@ -20,7 +14,11 @@ export type YunxiaoFixProgress = {
 export function indexFixWorktreesByWorkItem(worktrees: readonly Worktree[]): Map<string, Worktree> {
   const byWorkItem = new Map<string, Worktree>()
   for (const worktree of worktrees) {
-    const serial = worktree.linkedYunxiaoWorkItem?.trim()
+    const linkedTask = worktree.linkedWorkItem
+    const serial = (
+      worktree.linkedYunxiaoWorkItem ??
+      (linkedTask?.provider === 'yunxiao' ? linkedTask.yunxiaoIdentifier : undefined)
+    )?.trim()
     // Archived workspaces are finished business; a new fix should be offerable.
     if (!serial || worktree.isArchived) {
       continue
@@ -40,27 +38,42 @@ export function findFixWorktree(
   return byWorkItem.get(workItem.serialNumber) ?? null
 }
 
-/**
- * Collapses the agent states in a workspace to the one the row should report.
- *
- * Attention outranks work: with several panes running, one of them blocking on
- * a question is the thing the user has to act on, and burying it under "still
- * working" is how a fix silently stalls. `done` only wins when nothing is live.
- */
-export function summarizeFixPhase(states: readonly AgentDotState[]): YunxiaoFixPhase {
-  if (
-    states.some((state) => state === 'waiting' || state === 'blocked' || state === 'permission')
-  ) {
-    return 'attention'
+export function isYunxiaoFixPhase(status: string | undefined): status is YunxiaoFixPhase {
+  return DEFAULT_WORKSPACE_STATUSES.some((candidate) => candidate.id === status)
+}
+
+export function fixNeedsAttention(states: readonly AgentDotState[]): boolean {
+  return states.some((state) =>
+    ['waiting', 'blocked', 'permission', 'interrupted', 'failed'].includes(state)
+  )
+}
+
+export function inferYunxiaoFixPhase(states: readonly AgentDotState[]): YunxiaoFixPhase | null {
+  // A missing host cannot establish a workflow transition.
+  if (states.includes('unverifiable')) {
+    return null
   }
-  // No rows at all means the workspace was just created and Claude has not
-  // started reporting — a finished session leaves a retained 'done' row behind,
-  // so genuine completion never presents as empty. Without this the row would
-  // flash success the moment the batch launches.
-  if (states.length === 0 || states.some((state) => state === 'working')) {
-    return 'working'
+  if (fixNeedsAttention(states)) {
+    return 'in-review'
   }
-  // 'interrupted' and 'failed' are terminal too — the workspace stopped, and the
-  // row's job is to send the user in to look, not to diagnose from out here.
-  return 'done'
+  if (states.some((state) => state === 'working' || state === 'monitoring')) {
+    return 'in-progress'
+  }
+  if (states.includes('done')) {
+    return 'in-review'
+  }
+  return null
+}
+
+export function summarizeFixPhase(
+  states: readonly AgentDotState[],
+  workspaceStatus?: string
+): YunxiaoFixPhase {
+  // An agent ending its turn is ready for review; only native completion means Done.
+  if (workspaceStatus === 'completed') {
+    return 'completed'
+  }
+  return (
+    inferYunxiaoFixPhase(states) ?? (isYunxiaoFixPhase(workspaceStatus) ? workspaceStatus : 'todo')
+  )
 }

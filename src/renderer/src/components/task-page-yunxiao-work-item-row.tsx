@@ -1,11 +1,13 @@
 import React from 'react'
-import { Bug, CircleCheck, Lightbulb, ListTodo, Milestone } from 'lucide-react'
+import { Bug, Lightbulb, ListTodo, Milestone } from 'lucide-react'
 
-import { AgentWorkingSpinner } from '@/components/AgentWorkingSpinner'
+import { YunxiaoFixPhaseBadge } from '@/components/yunxiao-fix-phase-badge'
+import { useWorktreeById } from '@/store/selectors'
 import { useWorktreeAgentRows } from '@/components/sidebar/useWorktreeAgentRows'
 import { getAgentDotState } from '@/components/sidebar/worktree-card-agent-summary'
 import {
   summarizeFixPhase,
+  fixNeedsAttention,
   type YunxiaoFixPhase
 } from '@/components/task-page-yunxiao-fix-progress'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -129,9 +131,11 @@ export function YunxiaoWorkItemRow({
   const fixing = fixWorktreeId !== null
   // Subscribed only while a fix workspace exists; inert rows pay nothing.
   const fixAgentRows = useWorktreeAgentRows(fixWorktreeId ?? '', fixing)
-  const fixPhase: YunxiaoFixPhase | null = fixing
-    ? summarizeFixPhase(fixAgentRows.map(getAgentDotState))
-    : null
+  const fixWorktree = useWorktreeById(fixWorktreeId)
+  const fixStates = fixAgentRows.map(getAgentDotState)
+  const fixPhase: YunxiaoFixPhase = summarizeFixPhase(fixStates, fixWorktree?.workspaceStatus)
+  const needsAttention = fixing && fixPhase !== 'completed' && fixNeedsAttention(fixStates)
+  const unverifiable = fixStates.includes('unverifiable')
   const selectable = !fixing && canFixYunxiaoWorkItem(workItem)
   const detailId = `yunxiao-detail-${workItem.accountId ?? 'account'}-${workItem.id}`
   const labels = workItem.labels.slice(0, 3)
@@ -178,13 +182,11 @@ export function YunxiaoWorkItemRow({
           // row keeps a rail that hover alone never draws.
           selected &&
             'bg-accent before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-foreground/70',
-          // A fix owns the row: a real surface plus a rail, one look per phase.
-          // Working stays monochrome; the attention wash loops as the reminder;
-          // done holds the success tint until the user acts on it.
-          fixPhase && 'before:absolute before:inset-y-0 before:left-0 before:w-[2px]',
-          fixPhase === 'working' && 'bg-secondary before:bg-foreground/40',
-          fixPhase === 'attention' && 'yunxiao-fix-attention before:bg-status-warning',
-          fixPhase === 'done' && 'bg-status-success-background before:bg-status-success'
+          // Reserve warning and success surfaces for actionable and explicitly completed fixes.
+          fixing && 'before:absolute before:inset-y-0 before:left-0 before:w-[2px]',
+          fixPhase === 'in-progress' && 'bg-secondary before:bg-foreground/40',
+          needsAttention && 'yunxiao-fix-attention before:bg-status-warning',
+          fixPhase === 'completed' && 'bg-status-success-background before:bg-status-success'
         )}
       >
         {/* The row's identity, so it stays put at every width rather than moving
@@ -216,13 +218,6 @@ export function YunxiaoWorkItemRow({
           <span className="block truncate font-mono text-[12px] tabular-nums text-muted-foreground">
             {workItem.serialNumber}
           </span>
-          {fixPhase === 'working' ? <AgentWorkingSpinner className="size-3 shrink-0" /> : null}
-          {fixPhase === 'attention' ? (
-            <span className="size-2 shrink-0 rounded-full bg-status-warning" aria-hidden />
-          ) : null}
-          {fixPhase === 'done' ? (
-            <CircleCheck className="size-3.5 shrink-0 text-status-success" aria-hidden />
-          ) : null}
         </div>
 
         <div className="min-w-0">
@@ -244,6 +239,11 @@ export function YunxiaoWorkItemRow({
             <h3 className="min-w-0 truncate text-[13px] font-medium text-foreground">
               {workItem.title}
             </h3>
+            <YunxiaoFixPhaseBadge
+              phase={fixPhase}
+              needsAttention={needsAttention}
+              unverifiable={unverifiable}
+            />
           </div>
           <div className="mt-1 flex min-w-0 items-center gap-1.5 md:!hidden">
             <span
