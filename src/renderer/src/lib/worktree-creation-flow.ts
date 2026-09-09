@@ -11,6 +11,7 @@ import {
   getInitialWorktreeCreationPhase,
   getWorktreeCreationIndeterminate
 } from '@/lib/worktree-creation-flow-startup'
+import { retryStructuredWorktreeLaunch } from '@/lib/worktree-creation-structured-recovery'
 
 type ContinueBackgroundWorktreeCreationOptions = {
   revealCreationSurface?: boolean
@@ -134,5 +135,13 @@ export function retryBackgroundWorktreeCreation(creationId: string): void {
   store.setActivePendingWorktreeCreation(creationId)
   store.setActiveView('terminal')
   store.setSidebarOpen(true)
+  if (entry.structuredLaunchRecoveryWorktreeId) {
+    void retryStructuredWorktreeLaunch(
+      creationId,
+      entry.request,
+      entry.structuredLaunchRecoveryWorktreeId
+    )
+    return
+  }
   queueWorktreeCreation(creationId, entry.request)
 }

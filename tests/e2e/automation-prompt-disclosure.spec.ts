@@ -25,7 +25,7 @@ test('automation detail keeps short prompts readable and reveals a very long pro
       }
       const base = {
         agentId: 'codex' as const,
-        projectId: repo.id,
+        repo: `id:${repo.id}`,
         workspaceMode: 'new_per_run' as const,
         reuseSession: false,
         timezone: 'UTC',
@@ -34,25 +34,19 @@ test('automation detail keeps short prompts readable and reveals a very long pro
         enabled: false,
         missedRunGraceMinutes: 720
       }
-      const create = async (input: { name: string; prompt: string }): Promise<void> => {
-        const response = await window.api.runtime.call({
-          method: 'automation.create',
-          params: {
-            ...base,
-            ...input,
-            repo: `id:${repo.id}`,
-            destination: { selector: { kind: 'self' } }
-          }
-        })
+      const createAutomation = async (params: typeof base & { name: string; prompt: string }) => {
+        const response = await window.api.runtime.call({ method: 'automation.create', params })
         if (!response.ok) {
-          throw new Error(response.error.message)
+          throw new Error(`${response.error.code}: ${response.error.message}`)
         }
       }
-      await create({
+      await createAutomation({
+        ...base,
         name: shortName,
         prompt: 'Synthetic short prompt.'
       })
-      await create({
+      await createAutomation({
+        ...base,
         name: longName,
         prompt: [
           'Synthetic prompt preview validation only.',
@@ -68,7 +62,8 @@ test('automation detail keeps short prompts readable and reveals a very long pro
           endMarker
         ].join('\n')
       })
-      await create({
+      await createAutomation({
+        ...base,
         name: resizeName,
         prompt: resizePrompt
       })

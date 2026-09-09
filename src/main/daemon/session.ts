@@ -253,7 +253,9 @@ export class Session {
 
   getCwd = (): string | null => this.output.getCwd()
 
-  getForegroundProcess = (): string | null => this.subprocess.getForegroundProcess()
+  getForegroundProcess(options?: { rawFallback?: boolean }): string | null {
+    return this.subprocess.getForegroundProcess(options)
+  }
 
   async confirmForegroundProcess(): Promise<string | null> {
     return this.subprocess.confirmForegroundProcess?.() ?? this.subprocess.getForegroundProcess()
