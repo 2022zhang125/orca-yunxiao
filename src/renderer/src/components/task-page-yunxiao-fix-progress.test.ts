@@ -64,10 +64,10 @@ describe('yunxiao fix workspace lookup', () => {
   })
 })
 
-describe('yunxiao fix phase', () => {
-  it('uses native Todo before the agent starts', () => {
-    expect(summarizeFixPhase([])).toBe('todo')
-    expect(summarizeFixPhase(['idle'], 'todo')).toBe('todo')
+describe('yunxiao agent phase', () => {
+  it('does not invent a transition when agent evidence is absent', () => {
+    expect(summarizeFixPhase([])).toBeNull()
+    expect(summarizeFixPhase(['idle'])).toBeNull()
   })
 
   it('keeps working and monitoring agents in progress', () => {
@@ -75,24 +75,23 @@ describe('yunxiao fix phase', () => {
     expect(summarizeFixPhase(['monitoring'])).toBe('in-progress')
   })
 
-  it.each(['waiting', 'blocked', 'permission', 'interrupted', 'failed', 'done'] as const)(
-    'sends %s to review instead of declaring the fix completed',
-    (state) => expect(summarizeFixPhase([state], 'in-progress')).toBe('in-review')
+  it.each(['waiting', 'blocked', 'permission', 'interrupted', 'failed'] as const)(
+    'sends %s to review instead of declaring completion',
+    (state) => expect(summarizeFixPhase([state])).toBe('in-review')
   )
 
-  it('keeps attention visible when a second agent is working', () => {
+  it('keeps attention visible when another agent is working or done', () => {
     expect(summarizeFixPhase(['working', 'waiting'])).toBe('in-review')
+    expect(summarizeFixPhase(['done', 'failed'])).toBe('in-review')
   })
 
-  it('preserves native status when evidence is empty, idle or unverifiable', () => {
-    expect(summarizeFixPhase([], 'in-review')).toBe('in-review')
-    expect(summarizeFixPhase(['idle'], 'in-progress')).toBe('in-progress')
-    expect(summarizeFixPhase(['done', 'unverifiable'], 'in-progress')).toBe('in-progress')
+  it('never infers completion from loss of contact', () => {
+    expect(summarizeFixPhase(['done', 'unverifiable'])).toBeNull()
+    expect(summarizeFixPhase(['unverifiable'])).toBeNull()
   })
 
-  it('requires explicit native completion for Done', () => {
-    expect(summarizeFixPhase(['done'], 'in-progress')).toBe('in-review')
-    expect(summarizeFixPhase([], 'completed')).toBe('completed')
-    expect(summarizeFixPhase(['working'], 'completed')).toBe('completed')
+  it('maps native agent completion to Done', () => {
+    expect(summarizeFixPhase(['done'])).toBe('completed')
+    expect(summarizeFixPhase(['done', 'done'])).toBe('completed')
   })
 })

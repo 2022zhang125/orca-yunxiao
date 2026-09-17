@@ -138,7 +138,6 @@ export function buildYunxiaoFixWorkspaceRequest(args: {
   ).startup
 
   return {
-    workspaceStatus: 'todo',
     repoId: repo.id,
     worktreeCreateProgressMode: ownerHost?.kind === 'local' ? 'stepped' : 'indeterminate',
     ...(taskSourceContext ? { taskSourceContext } : {}),

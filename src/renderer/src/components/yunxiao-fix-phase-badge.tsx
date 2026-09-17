@@ -33,7 +33,10 @@ export function YunxiaoFixPhaseBadge({
       data-fix-phase={phase}
     >
       <Icon className={cn('size-3', tone)} />
-      <span>{getYunxiaoFixPhaseLabel(phase)}</span>
+      <span>
+        {translate('auto.components.TaskPage.yunxiao_phase_agent', 'Agent')}:{' '}
+        {getYunxiaoFixPhaseLabel(phase)}
+      </span>
       {unverifiable ? (
         <span className="text-muted-foreground">
           · {translate('auto.components.TaskPage.yunxiao_phase_unverifiable', 'Not reporting')}

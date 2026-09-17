@@ -16,7 +16,7 @@ function FixPhaseToastWatcher({
   serialNumber: string
 }): null {
   const worktreeId = worktree.id
-  const settledPhase = useYunxiaoFixWorkflow(worktree)
+  const { settledPhase } = useYunxiaoFixWorkflow(worktreeId, worktree.instanceId)
   const previousPhase = useRef<YunxiaoFixPhase | null>(null)
   useEffect(() => {
     if (settledPhase === null) {
@@ -36,7 +36,7 @@ function FixPhaseToastWatcher({
       toast.warning(
         translate(
           'auto.components.TaskPage.yunxiao_toast_fix_in_review',
-          '{{value0}} fix needs review or input',
+          '{{value0}} agent needs review or input',
           { value0: serialNumber }
         ),
         options
@@ -45,14 +45,14 @@ function FixPhaseToastWatcher({
       toast.success(
         translate(
           'auto.components.TaskPage.yunxiao_toast_fix_completed',
-          '{{value0}} fix marked Done',
+          '{{value0}} agent finished this turn',
           { value0: serialNumber }
         ),
         options
       )
     } else if (settledPhase === 'todo') {
       toast.info(
-        translate('auto.components.TaskPage.yunxiao_toast_fix_todo', '{{value0}} fix is queued', {
+        translate('auto.components.TaskPage.yunxiao_toast_fix_todo', '{{value0}} agent is queued', {
           value0: serialNumber
         }),
         options
@@ -61,7 +61,7 @@ function FixPhaseToastWatcher({
       toast.info(
         translate(
           'auto.components.TaskPage.yunxiao_toast_fix_working',
-          '{{value0}} fix is running again',
+          '{{value0}} agent is running again',
           { value0: serialNumber }
         ),
         options
@@ -84,7 +84,11 @@ export function YunxiaoFixPhaseToasts(): React.JSX.Element {
   return (
     <>
       {[...fixWorktrees].map(([serialNumber, worktree]) => (
-        <FixPhaseToastWatcher key={worktree.id} worktree={worktree} serialNumber={serialNumber} />
+        <FixPhaseToastWatcher
+          key={`${worktree.id}:${worktree.instanceId ?? ''}`}
+          worktree={worktree}
+          serialNumber={serialNumber}
+        />
       ))}
     </>
   )

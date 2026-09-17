@@ -3,50 +3,15 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentDotState } from '@/components/AgentStateDot'
 import { YUNXIAO_FIX_PHASE_SETTLE_MS } from '@/lib/yunxiao-fix-phase-announcement'
-import type { Worktree } from '../../../shared/worktree/types'
 import { useYunxiaoFixWorkflow } from './use-yunxiao-fix-workflow'
 
-const mocks = vi.hoisted(() => ({
-  states: [] as AgentDotState[],
-  updateWorktreeMeta: vi.fn().mockResolvedValue({ ok: true }),
-  error: vi.fn()
-}))
-
+const mocks = vi.hoisted(() => ({ states: [] as AgentDotState[] }))
 vi.mock('@/components/sidebar/useWorktreeAgentRows', () => ({
-  useWorktreeAgentRows: () => mocks.states
+  useWorktreeAgentRows: (_id: string, active: boolean) => (active ? mocks.states : [])
 }))
 vi.mock('@/components/sidebar/worktree-card-agent-summary', () => ({
   getAgentDotState: (state: AgentDotState) => state
 }))
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({ repos: [], updateWorktreeMeta: mocks.updateWorktreeMeta })
-}))
-vi.mock('sonner', () => ({ toast: { error: mocks.error } }))
-
-function workspace(workspaceStatus = 'todo'): Worktree {
-  return {
-    id: 'fix-1',
-    repoId: 'repo-1',
-    hostId: 'ssh:remote',
-    workspaceStatus,
-    displayName: 'Fix',
-    comment: '',
-    linkedIssue: null,
-    linkedPR: null,
-    linkedLinearIssue: null,
-    isArchived: false,
-    isUnread: false,
-    isPinned: false,
-    sortOrder: 0,
-    lastActivityAt: 0,
-    path: '/work/fix',
-    head: 'abc',
-    branch: 'fix',
-    isBare: false,
-    isMainWorktree: false
-  }
-}
 
 async function settle() {
   await act(() => vi.advanceTimersByTimeAsync(YUNXIAO_FIX_PHASE_SETTLE_MS))
@@ -55,119 +20,119 @@ async function settle() {
 beforeEach(() => {
   vi.useFakeTimers()
   mocks.states = []
-  mocks.updateWorktreeMeta.mockReset().mockResolvedValue({ ok: true })
-  mocks.error.mockReset()
 })
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
 })
 
-describe('Yunxiao native workspace workflow', () => {
-  it('debounces transitions and writes to the execution host through native metadata', async () => {
-    mocks.states = ['working']
-    const { rerender } = renderHook(useYunxiaoFixWorkflow, { initialProps: workspace() })
-    await act(() => vi.advanceTimersByTimeAsync(YUNXIAO_FIX_PHASE_SETTLE_MS - 1))
-    expect(mocks.updateWorktreeMeta).not.toHaveBeenCalled()
-    await act(() => vi.advanceTimersByTimeAsync(1))
-    expect(mocks.updateWorktreeMeta).toHaveBeenLastCalledWith(
-      'fix-1',
-      { workspaceStatus: 'in-progress' },
-      expect.objectContaining({ executionHostId: 'ssh:remote', shouldApply: expect.any(Function) })
-    )
-    const shouldApply = mocks.updateWorktreeMeta.mock.calls[0][2].shouldApply
-    expect(shouldApply(workspace())).toBe(true)
-    expect(shouldApply(workspace('completed'))).toBe(false)
-    expect(shouldApply({ ...workspace(), instanceId: 'replacement' })).toBe(false)
-    expect(shouldApply(undefined)).toBe(false)
-    rerender(workspace('in-progress'))
-    await settle()
-    expect(mocks.updateWorktreeMeta).toHaveBeenCalledTimes(1)
-    mocks.states = ['done']
-    rerender(workspace('in-progress'))
-    await settle()
-    expect(mocks.updateWorktreeMeta).toHaveBeenLastCalledWith(
-      'fix-1',
-      { workspaceStatus: 'in-review' },
-      expect.objectContaining({ executionHostId: 'ssh:remote', shouldApply: expect.any(Function) })
-    )
-    mocks.states = ['working']
-    rerender(workspace('in-review'))
-    await settle()
-    expect(mocks.updateWorktreeMeta).toHaveBeenCalledTimes(3)
-    expect(mocks.updateWorktreeMeta).toHaveBeenLastCalledWith(
-      'fix-1',
-      { workspaceStatus: 'in-progress' },
-      expect.objectContaining({ executionHostId: 'ssh:remote', shouldApply: expect.any(Function) })
-    )
+describe('Yunxiao native agent workflow', () => {
+  it('shows Todo before an agent reports activity', () => {
+    const { result } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
+    expect(result.current.phase).toBe('todo')
+    expect(result.current.settledPhase).toBeNull()
   })
 
-  it.each(['completed', 'custom-status'])('preserves an explicit %s status', async (status) => {
-    mocks.states = ['working']
-    const { result } = renderHook(useYunxiaoFixWorkflow, { initialProps: workspace(status) })
-    await settle()
-    expect(mocks.updateWorktreeMeta).not.toHaveBeenCalled()
-    if (status === 'completed') {
-      expect(result.current).toBe('completed')
+  it('follows working, waiting, resumed and normal completion independently of business state', async () => {
+    const { result, rerender } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
+    for (const [state, phase] of [
+      ['working', 'in-progress'],
+      ['waiting', 'in-review'],
+      ['working', 'in-progress'],
+      ['done', 'completed'],
+      ['working', 'in-progress']
+    ] as const) {
+      mocks.states = [state]
+      rerender()
+      expect(result.current.phase).toBe(phase)
+      await settle()
+      expect(result.current.settledPhase).toBe(phase)
     }
   })
 
-  it('cancels pending changes on disconnect and debounces recovered evidence again', async () => {
+  it('debounces notifications without delaying the visible agent phase', async () => {
     mocks.states = ['working']
-    const { rerender } = renderHook(useYunxiaoFixWorkflow, { initialProps: workspace() })
+    const { result, rerender } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
+    await act(() => vi.advanceTimersByTimeAsync(YUNXIAO_FIX_PHASE_SETTLE_MS - 1))
+    expect(result.current.phase).toBe('in-progress')
+    expect(result.current.settledPhase).toBeNull()
+    mocks.states = ['done']
+    rerender()
+    expect(result.current.phase).toBe('completed')
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    expect(result.current.settledPhase).toBeNull()
+    await settle()
+    expect(result.current.settledPhase).toBe('completed')
+  })
+
+  it('preserves the last settled phase on disconnect and cancels a pending completion notification', async () => {
+    mocks.states = ['working']
+    const { result, rerender } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
+    await settle()
+    mocks.states = ['done']
+    rerender()
     await act(() => vi.advanceTimersByTimeAsync(2_000))
     mocks.states = ['unverifiable']
-    rerender(workspace())
+    rerender()
     await settle()
-    expect(mocks.updateWorktreeMeta).not.toHaveBeenCalled()
-    mocks.states = ['working']
-    rerender(workspace())
-    await act(() => vi.advanceTimersByTimeAsync(2_000))
-    expect(mocks.updateWorktreeMeta).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({
+      phase: 'in-progress',
+      settledPhase: 'in-progress',
+      unverifiable: true
+    })
+    mocks.states = ['done']
+    rerender()
     await settle()
-    expect(mocks.updateWorktreeMeta).toHaveBeenCalledTimes(1)
+    expect(result.current).toMatchObject({
+      phase: 'completed',
+      settledPhase: 'completed',
+      unverifiable: false
+    })
   })
 
   it.each(['failed', 'interrupted', 'permission'] as const)(
     'sends %s to review, never Done',
     async (state) => {
       mocks.states = [state]
-      const { result } = renderHook(useYunxiaoFixWorkflow, {
-        initialProps: workspace('in-progress')
-      })
+      const { result } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
       await settle()
-      expect(result.current).toBe('in-review')
-      expect(mocks.updateWorktreeMeta).toHaveBeenLastCalledWith(
-        'fix-1',
-        { workspaceStatus: 'in-review' },
-        expect.objectContaining({
-          executionHostId: 'ssh:remote',
-          shouldApply: expect.any(Function)
-        })
-      )
+      expect(result.current).toMatchObject({
+        phase: 'in-review',
+        settledPhase: 'in-review',
+        needsAttention: true
+      })
     }
   )
 
-  it('keeps persisted state when rows are absent or idle', async () => {
-    const { result, rerender } = renderHook(useYunxiaoFixWorkflow, {
-      initialProps: workspace('in-review')
-    })
+  it('keeps observed completion through an empty or idle snapshot', async () => {
+    mocks.states = ['done']
+    const { result, rerender } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
     await settle()
-    expect(result.current).toBe('in-review')
-    mocks.states = ['idle']
-    rerender(workspace('in-review'))
-    await settle()
-    expect(mocks.updateWorktreeMeta).not.toHaveBeenCalled()
+    for (const states of [[], ['idle']] as AgentDotState[][]) {
+      mocks.states = states
+      rerender()
+      await settle()
+      expect(result.current.phase).toBe('completed')
+    }
   })
 
-  it('reports a failed write once without repeatedly retrying on renders', async () => {
-    mocks.states = ['working']
-    mocks.updateWorktreeMeta.mockResolvedValue({ ok: false, error: 'offline' })
-    const { rerender } = renderHook(useYunxiaoFixWorkflow, { initialProps: workspace() })
+  it('does not carry completion into another workspace incarnation', async () => {
+    mocks.states = ['done']
+    const { result, rerender } = renderHook(
+      ({ id, instanceId }) => useYunxiaoFixWorkflow(id, instanceId),
+      { initialProps: { id: 'fix-1', instanceId: 'old' } }
+    )
     await settle()
-    rerender(workspace())
-    await settle()
-    expect(mocks.error).toHaveBeenCalledTimes(1)
-    expect(mocks.updateWorktreeMeta).toHaveBeenCalledTimes(1)
+    mocks.states = []
+    rerender({ id: 'fix-1', instanceId: 'new' })
+    expect(result.current).toMatchObject({ phase: 'todo', settledPhase: null })
+    rerender({ id: 'fix-2', instanceId: 'old' })
+    expect(result.current).toMatchObject({ phase: 'todo', settledPhase: null })
+  })
+
+  it('does not subscribe to agent rows when no workspace exists', () => {
+    mocks.states = ['done']
+    const { result } = renderHook(() => useYunxiaoFixWorkflow(null))
+    expect(result.current.phase).toBe('todo')
   })
 })

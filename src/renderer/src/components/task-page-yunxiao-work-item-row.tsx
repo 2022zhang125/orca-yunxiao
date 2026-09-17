@@ -3,13 +3,7 @@ import { Bug, Lightbulb, ListTodo, Milestone } from 'lucide-react'
 
 import { YunxiaoFixPhaseBadge } from '@/components/yunxiao-fix-phase-badge'
 import { useWorktreeById } from '@/store/selectors'
-import { useWorktreeAgentRows } from '@/components/sidebar/useWorktreeAgentRows'
-import { getAgentDotState } from '@/components/sidebar/worktree-card-agent-summary'
-import {
-  summarizeFixPhase,
-  fixNeedsAttention,
-  type YunxiaoFixPhase
-} from '@/components/task-page-yunxiao-fix-progress'
+import { useYunxiaoFixWorkflow } from '@/hooks/use-yunxiao-fix-workflow'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -129,13 +123,12 @@ export function YunxiaoWorkItemRow({
   onViewFixWorkspace: (worktreeId: string) => void
 }): React.JSX.Element {
   const fixing = fixWorktreeId !== null
-  // Subscribed only while a fix workspace exists; inert rows pay nothing.
-  const fixAgentRows = useWorktreeAgentRows(fixWorktreeId ?? '', fixing)
   const fixWorktree = useWorktreeById(fixWorktreeId)
-  const fixStates = fixAgentRows.map(getAgentDotState)
-  const fixPhase: YunxiaoFixPhase = summarizeFixPhase(fixStates, fixWorktree?.workspaceStatus)
-  const needsAttention = fixing && fixPhase !== 'completed' && fixNeedsAttention(fixStates)
-  const unverifiable = fixStates.includes('unverifiable')
+  const {
+    phase: fixPhase,
+    needsAttention,
+    unverifiable
+  } = useYunxiaoFixWorkflow(fixWorktreeId, fixWorktree?.instanceId)
   const selectable = !fixing && canFixYunxiaoWorkItem(workItem)
   const detailId = `yunxiao-detail-${workItem.accountId ?? 'account'}-${workItem.id}`
   const labels = workItem.labels.slice(0, 3)
@@ -182,7 +175,7 @@ export function YunxiaoWorkItemRow({
           // row keeps a rail that hover alone never draws.
           selected &&
             'bg-accent before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:bg-foreground/70',
-          // Reserve warning and success surfaces for actionable and explicitly completed fixes.
+          // Reserve warning and success surfaces for agents needing attention or reporting completion.
           fixing && 'before:absolute before:inset-y-0 before:left-0 before:w-[2px]',
           fixPhase === 'in-progress' && 'bg-secondary before:bg-foreground/40',
           needsAttention && 'yunxiao-fix-attention before:bg-status-warning',
