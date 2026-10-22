@@ -1,7 +1,10 @@
 import { buildAgentStartupPlan } from '@/lib/tui-agent-startup'
 import { CLIENT_PLATFORM } from '@/lib/new-workspace'
 import { getLocalRepoProjectExecutionRuntimeContext } from '@/lib/local-preflight-context'
-import { resolveSourceControlLaunchPlatform } from '@/lib/source-control-launch-platform'
+import {
+  requireExecutionHostPlatform,
+  resolveRepoExecutionHostPlatform
+} from '@/lib/execution-host-facts'
 import { buildDirectWorkItemStartupOpts } from '@/lib/launch-work-item-direct-agent'
 import { tuiAgentToAgentKind } from '@/lib/telemetry'
 import { repoIsRemote } from '../../../shared/agent-launch-remote'
@@ -74,20 +77,12 @@ function getWorkspaceRunContextForRepo(repo: Repo): WorkspaceRunContext | null {
 }
 
 function resolveLaunchPlatform(store: StoreSnapshot, repo: Repo): NodeJS.Platform {
-  const host = parseExecutionHostId(getRepoExecutionHostId(repo))
-  if (host?.kind === 'runtime') {
-    return (
-      store.runtimeStatusByEnvironmentId.get(host.environmentId)?.status?.hostPlatform ?? 'linux'
-    )
-  }
   const projectRuntime = repo.connectionId
     ? undefined
     : getLocalRepoProjectExecutionRuntimeContext(store, repo.id, CLIENT_PLATFORM)
-  return resolveSourceControlLaunchPlatform({
-    connectionId: repo.connectionId,
-    worktreePath: repo.path,
-    projectRuntime
-  })
+  return requireExecutionHostPlatform(
+    resolveRepoExecutionHostPlatform(store, repo, () => projectRuntime)
+  )
 }
 
 /**

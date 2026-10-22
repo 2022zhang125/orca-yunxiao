@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { connect, disconnect, getStatus, selectAccount, testConnection } from '../yunxiao/client'
-import { _resetPreflightCache } from './preflight'
+import { _resetPreflightCache } from '../preflight/agent-detection'
 import {
   getWorkItem,
   getWorkItemFile,

@@ -56,10 +56,14 @@ describe('useMobileNativeChatFileSearch', () => {
       state?.loadNativeChatFiles('a')
       state?.loadNativeChatFiles('app')
     })
-    await act(async () => vi.advanceTimersByTimeAsync(119))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(119)
+    })
     expect(sendRequest).not.toHaveBeenCalled()
 
-    await act(async () => vi.advanceTimersByTimeAsync(1))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
     expect(sendRequest).toHaveBeenCalledTimes(1)
     expect(sendRequest).toHaveBeenCalledWith('files.searchPaths', {
       worktree: 'id:wt-1',
@@ -84,11 +88,15 @@ describe('useMobileNativeChatFileSearch', () => {
     await mount(fakeClient({ sendRequest }))
 
     act(() => state?.loadNativeChatFiles('apple'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(state?.nativeChatFilePaths).toEqual(['src/apple.ts'])
 
     act(() => state?.loadNativeChatFiles('readme'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(state?.nativeChatFilePaths).toEqual(['docs/readme.md'])
     expect(sendRequest.mock.calls.map(([method]) => method)).toEqual([
       'files.searchPaths',
@@ -104,7 +112,9 @@ describe('useMobileNativeChatFileSearch', () => {
 
     // Populate the cache for 'app'.
     act(() => state?.loadNativeChatFiles('app'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(state?.nativeChatFilePaths).toEqual(['src/app.ts'])
 
     // Schedule 'beta' (debounced, unresolved), then hit the cache for 'app'.
@@ -115,7 +125,9 @@ describe('useMobileNativeChatFileSearch', () => {
     expect(state?.nativeChatFilePaths).toEqual(['src/app.ts'])
 
     // The cancelled 'beta' request must never fire and overwrite the cached result.
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(state?.nativeChatFilePaths).toEqual(['src/app.ts'])
     expect(
       sendRequest.mock.calls.filter(([, params]) => (params as { query: string }).query === 'beta')
@@ -141,13 +153,17 @@ describe('useMobileNativeChatFileSearch', () => {
     const listCalls = (): number =>
       sendRequest.mock.calls.filter(([method]) => method === 'files.list').length
     act(() => state?.loadNativeChatFiles('apple'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(state?.nativeChatFilePaths).toEqual(['src/apple.ts'])
     expect(listCalls()).toBe(1)
 
     // Control: a fresh query under the same epoch is answered from the inventory already held.
     act(() => state?.loadNativeChatFiles('readme'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(listCalls()).toBe(1)
 
     // `migrateTo` advanced the logical authority epoch. The client is the same object and the
@@ -155,9 +171,67 @@ describe('useMobileNativeChatFileSearch', () => {
     // inventory the host under the old authority gave us.
     generation = 2
     act(() => state?.loadNativeChatFiles('guide'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(listCalls()).toBe(2)
     expect(state?.nativeChatFilePaths).toEqual(['docs/guide.md'])
+  })
+
+  it.each([false, true])(
+    'retires cached queries after authority migration; legacy=%s',
+    async (legacy) => {
+      let generation = 1
+      const sendRequest = vi.fn(async (method: string) => {
+        if (legacy && method === 'files.searchPaths') {
+          return {
+            id: 'missing',
+            ok: false as const,
+            error: { code: 'method_not_found', message: 'Unknown method' }
+          }
+        }
+        return rpcSuccess([generation === 1 ? 'old/apple.ts' : 'new/apple.ts'])
+      })
+      await mount(fakeClient({ sendRequest, getGeneration: () => generation }))
+      act(() => state?.loadNativeChatFiles('apple'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120)
+      })
+      expect(state?.nativeChatFilePaths).toEqual(['old/apple.ts'])
+      generation = 2
+      act(() => state?.loadNativeChatFiles('apple'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120)
+      })
+      expect(state?.nativeChatFilePaths).toEqual(['new/apple.ts'])
+    }
+  )
+
+  it('rejects an old authority response before it can populate the cache', async () => {
+    let generation = 1
+    let resolveOld: (reply: Awaited<ReturnType<RpcClient['sendRequest']>>) => void = () => {}
+    const oldReply = new Promise<Awaited<ReturnType<RpcClient['sendRequest']>>>((resolve) => {
+      resolveOld = resolve
+    })
+    const sendRequest = vi.fn(() =>
+      generation === 1 ? oldReply : Promise.resolve(rpcSuccess(['new/apple.ts']))
+    )
+    await mount(fakeClient({ sendRequest, getGeneration: () => generation }))
+    act(() => state?.loadNativeChatFiles('apple'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
+    generation = 2
+    await act(async () => {
+      resolveOld(rpcSuccess(['old/apple.ts']))
+      await oldReply
+    })
+    expect(state?.nativeChatFilePaths).toEqual([])
+    act(() => state?.loadNativeChatFiles('apple'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
+    expect(state?.nativeChatFilePaths).toEqual(['new/apple.ts'])
   })
 
   it('coalesces overlapping legacy inventory requests on a slow host', async () => {
@@ -179,9 +253,13 @@ describe('useMobileNativeChatFileSearch', () => {
     await mount(fakeClient({ sendRequest }))
 
     act(() => state?.loadNativeChatFiles('apple'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     act(() => state?.loadNativeChatFiles('readme'))
-    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120)
+    })
     expect(sendRequest.mock.calls.filter(([method]) => method === 'files.list')).toHaveLength(1)
 
     await act(async () => {

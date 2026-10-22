@@ -1,27 +1,23 @@
-import { translateMain } from '../i18n/main-i18n'
+import { formatAgentTypeLabel } from '../../shared/agent-type-label'
 import type { NotificationDispatchRequest } from '../../shared/notification-settings-types'
+
+type NotificationStatusTranslator = (
+  key: string,
+  fallback: string,
+  options?: Record<string, unknown>
+) => string
+
+const englishNotificationStatus: NotificationStatusTranslator = (_key, fallback, options) =>
+  fallback.replace(/\{\{(\w+)\}\}/g, (match, name: string) => String(options?.[name] ?? match))
 
 const NOTIFICATION_AGENT_LABEL_MAX_LENGTH = 40
 const NOTIFICATION_TITLE_CONTEXT_MAX_LENGTH = 80
 const NOTIFICATION_BODY_PREVIEW_MAX_LENGTH = 180
 
-const AGENT_TYPE_LABELS: Readonly<Record<string, string>> = {
-  claude: 'Claude',
-  openclaude: 'OpenClaude',
-  codex: 'Codex',
-  gemini: 'Gemini',
-  antigravity: 'Antigravity',
-  opencode: 'OpenCode',
-  cursor: 'Cursor',
-  aider: 'Aider',
-  pi: 'Pi',
-  omp: 'OMP',
-  droid: 'Droid',
-  grok: 'Grok',
-  hermes: 'Hermes'
-}
-
-export function buildNotificationOptions(args: NotificationDispatchRequest): {
+export function buildNotificationOptions(
+  args: NotificationDispatchRequest,
+  translate: NotificationStatusTranslator = englishNotificationStatus
+): {
   title: string
   body: string
   silent?: boolean
@@ -42,10 +38,10 @@ export function buildNotificationOptions(args: NotificationDispatchRequest): {
   }
 
   if (args.source === 'yunxiao-work-item-change') {
-    return buildYunxiaoWorkItemChangeNotificationOptions(args)
+    return buildYunxiaoWorkItemChangeNotificationOptions(args, translate)
   }
 
-  const richOptions = buildAgentTaskCompleteNotificationOptions(args)
+  const richOptions = buildAgentTaskCompleteNotificationOptions(args, translate)
   if (richOptions) {
     return richOptions
   }
@@ -55,7 +51,10 @@ export function buildNotificationOptions(args: NotificationDispatchRequest): {
 
 /** Native copy for a 云效 change, keyed off the same locale strings the in-app
  *  toast renders so both surfaces stay worded alike in every language. */
-function buildYunxiaoWorkItemChangeNotificationOptions(args: NotificationDispatchRequest): {
+function buildYunxiaoWorkItemChangeNotificationOptions(
+  args: NotificationDispatchRequest,
+  translate: NotificationStatusTranslator
+): {
   title: string
   body: string
 } {
@@ -63,7 +62,7 @@ function buildYunxiaoWorkItemChangeNotificationOptions(args: NotificationDispatc
   const body = change?.itemTitle ?? ''
   if (!change || change.kind === 'bulk') {
     return {
-      title: translateMain(
+      title: translate(
         'auto.components.TaskPage.yunxiao_toast_bulk_changes',
         '{{value0}} 云效 work items changed',
         { value0: change?.count ?? 0 }
@@ -73,7 +72,7 @@ function buildYunxiaoWorkItemChangeNotificationOptions(args: NotificationDispatc
   }
   if (change.kind === 'added') {
     return {
-      title: translateMain(
+      title: translate(
         'auto.components.TaskPage.yunxiao_toast_new_item',
         'New {{value0}}: {{value1}}',
         { value0: change.workItemTypeName ?? '', value1: change.serialNumber ?? '' }
@@ -83,7 +82,7 @@ function buildYunxiaoWorkItemChangeNotificationOptions(args: NotificationDispatc
   }
   if (change.kind === 'removed') {
     return {
-      title: translateMain(
+      title: translate(
         'auto.components.TaskPage.yunxiao_toast_item_unassigned',
         '{{value0}} is no longer assigned to you',
         { value0: change.serialNumber ?? '' }
@@ -92,7 +91,7 @@ function buildYunxiaoWorkItemChangeNotificationOptions(args: NotificationDispatc
     }
   }
   return {
-    title: translateMain(
+    title: translate(
       'auto.components.TaskPage.yunxiao_toast_item_updated',
       '{{value0}} updated ({{value1}})',
       { value0: change.serialNumber ?? '', value1: change.statusName ?? '' }
@@ -102,7 +101,8 @@ function buildYunxiaoWorkItemChangeNotificationOptions(args: NotificationDispatc
 }
 
 function buildAgentTaskCompleteNotificationOptions(
-  args: NotificationDispatchRequest
+  args: NotificationDispatchRequest,
+  translate: NotificationStatusTranslator
 ): { title: string; body: string } | null {
   if (!hasAgentNotificationSnapshot(args)) {
     return null
@@ -110,7 +110,7 @@ function buildAgentTaskCompleteNotificationOptions(
 
   const agentLabel = formatNotificationAgentLabel(args.agentType)
   const worktreeContext = formatNotificationWorktreeContext(args)
-  const statusText = formatAgentNotificationStatusText(args)
+  const statusText = formatAgentNotificationStatusText(args, translate)
 
   return {
     title: `${worktreeContext} - ${agentLabel} ${statusText}`,
@@ -121,16 +121,34 @@ function buildAgentTaskCompleteNotificationOptions(
 // Why (#4375): a still-working agent must never be announced as finished. Only an
 // explicit terminal state, or no state at all (the hook snapshot expired and the
 // notification itself is the completion signal), may say "finished".
-function formatAgentNotificationStatusText(args: NotificationDispatchRequest): string {
+function formatAgentNotificationStatusText(
+  args: NotificationDispatchRequest,
+  translate: NotificationStatusTranslator
+): string {
   if (args.agentState === 'blocked' || args.agentState === 'waiting') {
-    return translateMain('notifications.agentStatus.needsInput', 'needs input')
+    return translate('notifications.agentStatus.needsInput', 'needs input')
   }
   if (args.agentState === 'working') {
-    return translateMain('notifications.agentStatus.working', 'working')
+    return translate('notifications.agentStatus.working', 'working')
   }
-  return args.agentState === 'done' && args.agentInterrupted
-    ? translateMain('notifications.agentStatus.stopped', 'stopped')
-    : translateMain('notifications.agentStatus.finished', 'finished')
+  if (args.agentState !== 'done') {
+    return translate('notifications.agentStatus.finished', 'finished')
+  }
+  switch (args.agentTurnOutcome) {
+    // A turn cut short by anything but the user is a fault, as a failure is.
+    case 'failure':
+    case 'interruption':
+      return translate('notifications.agentStatus.failed', 'failed')
+    // Why: a Stop the user asked for, a turn a newer request replaced, or an end Orca cannot
+    // prove, still never reads finished.
+    case 'cancellation':
+    case 'superseded':
+    case 'unconfirmed':
+      return translate('notifications.agentStatus.stopped', 'stopped')
+    case 'success':
+    case undefined:
+      return translate('notifications.agentStatus.finished', 'finished')
+  }
 }
 
 function formatNotificationWorktreeContext(args: NotificationDispatchRequest): string {
@@ -156,7 +174,7 @@ function hasAgentNotificationSnapshot(args: NotificationDispatchRequest): boolea
     args.agentToolName ||
     args.agentToolInput ||
     args.agentLastAssistantMessage ||
-    args.agentInterrupted
+    args.agentTurnOutcome !== undefined
   )
 }
 
@@ -204,11 +222,9 @@ function buildAgentTaskCompleteFallbackBody(args: NotificationDispatchRequest): 
 }
 
 function formatNotificationAgentLabel(agentType: string | null | undefined): string {
-  const normalized = normalizeNotificationText(agentType, NOTIFICATION_AGENT_LABEL_MAX_LENGTH)
-  if (!normalized || normalized === 'unknown') {
-    return 'Agent'
-  }
-  return AGENT_TYPE_LABELS[normalized] ?? normalized
+  return formatAgentTypeLabel(
+    normalizeNotificationText(agentType, NOTIFICATION_AGENT_LABEL_MAX_LENGTH)
+  )
 }
 
 function normalizeNotificationText(value: string | null | undefined, maxLength: number): string {

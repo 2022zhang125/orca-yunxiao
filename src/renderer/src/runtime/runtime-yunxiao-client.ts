@@ -15,11 +15,10 @@ import type {
   YunxiaoWorkItemType,
   YunxiaoWorkItemUpdate
 } from '../../../shared/yunxiao-types'
-import { callRuntimeRpc, getActiveRuntimeTarget } from './runtime-rpc-client'
-import {
-  getTaskSourceRuntimeSettings,
-  type TaskSourceContext
-} from '../../../shared/task-source-context'
+import { callRuntimeRpc } from './runtime-rpc-client'
+import type { TaskSourceContext } from '../../../shared/task-source-context'
+import type { RuntimeClientTarget } from '../../../shared/runtime-client-target'
+import { defaultScopeSource, rowLessSourceTarget } from '../lib/default-creation-host'
 import { isRuntimeProviderSearchQueryWithinLimit } from './runtime-provider-search-bounds'
 
 export type RuntimeYunxiaoSettings =
@@ -39,11 +38,9 @@ function isTaskSourceRuntimeSettings(
   return settings !== null && settings !== undefined && 'kind' in settings
 }
 
-function getYunxiaoRuntimeTarget(
-  settings: RuntimeYunxiaoSettings
-): ReturnType<typeof getActiveRuntimeTarget> {
-  return getActiveRuntimeTarget(
-    isTaskSourceRuntimeSettings(settings) ? getTaskSourceRuntimeSettings(settings) : settings
+function getYunxiaoRuntimeTarget(settings: RuntimeYunxiaoSettings): RuntimeClientTarget {
+  return rowLessSourceTarget(
+    isTaskSourceRuntimeSettings(settings) ? settings : defaultScopeSource(settings)
   )
 }
 

@@ -1,4 +1,3 @@
-import type { RuntimeSpeechSetupState } from '../../../src/shared/runtime-types'
 import type { RpcClient } from '../transport/rpc-client'
 import type { RpcResponse } from '../transport/types'
 import { interpretOrThrowRefusalMessage } from '../transport/rpc-refusal-message'
@@ -9,9 +8,12 @@ import {
   dictationModelDownload,
   dictationSetupRead
 } from './mobile-dictation-operations'
+import type { MobileSpeechModelReply, MobileSpeechSetupReply } from './dictation-reply-schema'
 
-export type MobileSpeechSetup = RuntimeSpeechSetupState
-export type MobileSpeechModel = RuntimeSpeechSetupState['models'][number]
+// The setup as the reply reader hands it back, not RuntimeSpeechSetupState: the reader salvages the
+// members the sheet reads behind a guard, so the screens see what it actually checked.
+export type MobileSpeechSetup = MobileSpeechSetupReply
+export type MobileSpeechModel = MobileSpeechModelReply
 
 // Dictation-setup errors startMobileDictation throws when the desktop isn't
 // configured. Mapping them lets the mic entry point open the setup sheet
@@ -36,6 +38,17 @@ function isLegacyDesktopSpeechSetupReply(reply: RpcResponse): boolean {
   )
 }
 
+// Why: headless servers from 1.4.229 until #31174 had no speech at all; name the fix, not the code.
+export const SPEECHLESS_SERVER_MESSAGE = 'Update Orca on this server to use voice dictation.'
+
+export function isSpeechlessServerError(message: string): boolean {
+  return message.startsWith('speech_unavailable')
+}
+
+function isSpeechlessServerReply(reply: RpcResponse): boolean {
+  return !reply.ok && isSpeechlessServerError(reply.error?.message ?? '')
+}
+
 export function isDictationSetupRequiredError(message: string): boolean {
   return SETUP_REQUIRED_CODES.has(message) || message.startsWith('voice_model_not_ready:')
 }
@@ -45,11 +58,13 @@ export async function fetchDictationSetup(client: RpcClient): Promise<MobileSpee
   if (isLegacyDesktopSpeechSetupReply(reply)) {
     throw new Error(LEGACY_DESKTOP_SPEECH_SETUP_MESSAGE)
   }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
+  if (isSpeechlessServerReply(reply)) {
+    throw new Error(SPEECHLESS_SERVER_MESSAGE)
+  }
   return interpretOrThrowRefusalMessage(
     () => dictationSetupRead.interpret(reply),
     'Failed to load dictation models'
-  ) as MobileSpeechSetup
+  )
 }
 
 async function requestDictationSetupReply(client: RpcClient): Promise<RpcResponse> {
@@ -78,11 +93,10 @@ export async function deleteDictationModel(
   modelId: string
 ): Promise<MobileSpeechSetup> {
   const reply = await dictationModelDelete.request(client, { modelId })
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
   return interpretOrThrowRefusalMessage(
     () => dictationModelDelete.interpret(reply),
     'Failed to delete model'
-  ) as MobileSpeechSetup
+  )
 }
 
 export async function setDictationConfig(
@@ -90,11 +104,10 @@ export async function setDictationConfig(
   params: { enabled?: boolean; modelId?: string; dictationMode?: 'toggle' | 'hold' }
 ): Promise<MobileSpeechSetup> {
   const reply = await dictationConfigWrite.request(client, params)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
   return interpretOrThrowRefusalMessage(
     () => dictationConfigWrite.interpret(reply),
     'Failed to update dictation settings'
-  ) as MobileSpeechSetup
+  )
 }
 
 // A model is mid-download (or extracting) and the sheet should keep polling.
@@ -109,4 +122,30 @@ export function isDictationReady(setup: MobileSpeechSetup): boolean {
   }
   const selected = setup.models.find((m) => m.id === setup.selectedModelId)
   return selected?.status === 'ready'
+}
+
+// Why no "desktop": the paired computer may be a headless server. Short so the name keeps its room.
+export const CLOUD_MODEL_NEEDS_KEY = 'Needs an OpenAI key'
+
+/** What a model row in the setup sheet and Voice settings offers. */
+export type DictationModelRowAction =
+  | 'in-use'
+  | 'use'
+  | 'download'
+  | 'downloading'
+  | 'needs-api-key'
+
+// Why cloud rows are selectable: a host with no on-device recognizer (Windows or a managed SSH
+// server) lists only cloud models, so a read-only row left the sheet with nothing to pick.
+export function dictationModelRowAction(
+  model: MobileSpeechModel,
+  selectedModelId: string | undefined
+): DictationModelRowAction {
+  if (model.status === 'ready') {
+    return model.id === selectedModelId ? 'in-use' : 'use'
+  }
+  if (model.provider === 'openai') {
+    return 'needs-api-key'
+  }
+  return isModelInFlight(model) ? 'downloading' : 'download'
 }

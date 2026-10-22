@@ -114,7 +114,9 @@ function harness(options: { random?: () => number; now?: () => number } = {}) {
     recordSql: vi.fn(),
     recordClientAcceptAbandoned: vi.fn(),
     recordClientAcceptCompleted: vi.fn(),
-    recordControlRtt: vi.fn()
+    recordControlRtt: vi.fn(),
+    recordPhoneRejection: vi.fn(),
+    recordPhoneAttachDeadline: vi.fn()
   } satisfies RelayRuntimeObserver
   const registry = new HostSessionRegistry(
     config,
@@ -369,6 +371,42 @@ describe('client accept abandoned mid-DB-phase', () => {
     }
   })
 
+  it('logs and counts an attach deadline with what the cell knew of the control', async () => {
+    let now = 1_700_000_000_000
+    const h = harness({ now: () => now })
+    await activeHost(h)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const client = new FakeSocket()
+    await h.registry.acceptClient(client as unknown as WebSocket, identity.relayHostId, 'credential')
+    now += RELAY_PROTOCOL_LIMITS.hostAttachDeadlineMs
+    vi.advanceTimersByTime(RELAY_PROTOCOL_LIMITS.hostAttachDeadlineMs)
+    // The phone-only reason; relay-hello itself is unchanged for strict old parsers.
+    expect(client.close).toHaveBeenCalledWith(RELAY_CLOSE_CODE.HOST_OFFLINE, 'attach-timeout')
+    expect(client.send).toHaveBeenCalledWith(JSON.stringify({ type: 'relay-hello', ok: false, code: 4404 }))
+    expect(h.observer.recordPhoneAttachDeadline).toHaveBeenCalledOnce()
+    expect(h.observer.recordPhoneRejection).toHaveBeenCalledWith(RELAY_CLOSE_CODE.HOST_OFFLINE)
+    const lines = warn.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.includes('orca_relay_attach_deadline_offline'))
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      {
+        event: 'orca_relay_attach_deadline_offline',
+        relayHostIdDigest: expect.any(String),
+        credentialKind: 'resume',
+        msSinceLastPong: RELAY_PROTOCOL_LIMITS.hostAttachDeadlineMs,
+        pingOutstanding: false,
+        controlAgeMs: RELAY_PROTOCOL_LIMITS.hostAttachDeadlineMs,
+        controlRttMs: null,
+        pong: 'fresh',
+        cellId: config.cellId
+      }
+    ])
+    expect(lines[0]).not.toContain(identity.relayHostId)
+    warn.mockRestore()
+    h.registry.drain(0)
+    vi.advanceTimersByTime(0)
+  })
+
   it('still opens the connection when the phone is holding on', async () => {
     const h = harness()
     const control = await activeHost(h)
@@ -437,7 +475,8 @@ describe('successful client accept timing', () => {
       expect(ownerProbe).toHaveBeenCalledOnce()
       expect(h.observer.recordClientAcceptCompleted).toHaveBeenCalledWith({
         totalMs: 49,
-        stageMs: { assignment: 5, credential: 7, activity: 11, attach: 23, basis: 3 }
+        stageMs: { assignment: 5, credential: 7, activity: 11, attach: 23, basis: 3 },
+        phonePath: 'db'
       })
       const line = log.mock.calls
         .map((call) => String(call[0]))
@@ -727,5 +766,77 @@ describe('control lease jitter', () => {
     expect(first.close).toHaveBeenCalledWith(RELAY_CLOSE_CODE.PEER_DROPPED, 'control rebound')
     h.registry.drain(0)
     vi.advanceTimersByTime(0)
+  })
+})
+
+describe('paced drain and the phones of a host not yet told', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+  })
+
+  const laterHostId = 'qrstuvwxyz012345'
+  const laterIdentity = { ...identity, sub: 'user-2', relayHostId: laterHostId }
+
+  async function twoHostCell(): Promise<{
+    h: ReturnType<typeof harness>
+    told: FakeSocket
+    untold: FakeSocket
+  }> {
+    const h = harness()
+    const told = await activeHost(h)
+    const untold = new FakeSocket()
+    await h.activate(untold as unknown as WebSocket, laterIdentity, null, 1, false, 1, '1.4.197')
+    // Both hosts now dial in, so the credential mocks have to answer for either.
+    h.store.resolveResume.mockImplementation(async (hostId: string) => ({
+      userId: hostId === laterHostId ? laterIdentity.sub : identity.sub
+    }))
+    h.store.reserveCredential.mockImplementation(async (hostId: string) => ({
+      ...reservation,
+      userId: hostId === laterHostId ? laterIdentity.sub : identity.sub,
+      relayHostId: hostId
+    }))
+    return { h, told, untold }
+  }
+
+  async function dial(h: ReturnType<typeof harness>, hostId: string): Promise<FakeSocket> {
+    const client = new FakeSocket()
+    await h.registry.acceptClient(client as unknown as WebSocket, hostId, 'credential')
+    return client
+  }
+
+  it('serves a host whose drain has not been sent and refuses one whose has', async () => {
+    const { h, told, untold } = await twoHostCell()
+    h.registry.drain(0, { paceWindowMs: 40_000 })
+
+    const refused = await dial(h, identity.relayHostId)
+    expect(refused.close).toHaveBeenCalledWith(RELAY_CLOSE_CODE.DRAINING, expect.any(String))
+    expect(told.send).not.toHaveBeenCalledWith(expect.stringContaining('conn-open'))
+
+    const served = await dial(h, laterHostId)
+    expect(served.close).not.toHaveBeenCalled()
+    expect(untold.send).toHaveBeenCalledWith(expect.stringContaining('conn-open'))
+  })
+
+  it('refuses that host\'s phones as soon as its own drain is sent', async () => {
+    const { h, untold } = await twoHostCell()
+    h.registry.drain(0, { paceWindowMs: 40_000 })
+    await vi.advanceTimersByTimeAsync(40_000)
+    // Told by its zero-grace close, a timer nested 1 ms after the send.
+    await vi.advanceTimersByTimeAsync(1)
+    expect(untold.send).toHaveBeenCalledWith(expect.stringContaining('"type":"drain"'))
+
+    const refused = await dial(h, laterHostId)
+    expect(refused.close).toHaveBeenCalledWith(RELAY_CLOSE_CODE.DRAINING, expect.any(String))
+  })
+
+  it('keeps an unpaced drain refusing every phone at once', async () => {
+    const { h } = await twoHostCell()
+    h.registry.drain(0)
+    for (const hostId of [identity.relayHostId, laterHostId]) {
+      const refused = await dial(h, hostId)
+      expect(refused.close).toHaveBeenCalledWith(RELAY_CLOSE_CODE.DRAINING, expect.any(String))
+    }
   })
 })

@@ -25,6 +25,8 @@ vi.mock('../git/worktree-dependency-directories', () => ({
 }))
 
 import { materializeRuntimeLocalWorktree } from './runtime-local-worktree-materialization'
+import { createWorktreeCreateTimingRecorder } from '../worktree-create-timing'
+import type { HostWorktreeTarget } from '../../shared/worktree/host-qualified-identity'
 
 describe('materializeRuntimeLocalWorktree', () => {
   it('preserves the linked Yunxiao item and shares each dependency directory once', async () => {
@@ -48,7 +50,9 @@ describe('materializeRuntimeLocalWorktree', () => {
       effectiveRequestedName: 'fix',
       effectiveSanitizedName: 'fix',
       localWorktreeGitOptions: { wslDistro: 'Ubuntu' },
-      onMetadataPersisted: () => null
+      onMetadataPersisted: () => null,
+      timing: createWorktreeCreateTimingRecorder()
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies every field read by this focused materialization path.
     } as never)
 
     expect(result.worktree.linkedYunxiaoWorkItem).toBe('bug-123')
@@ -70,7 +74,10 @@ describe('materializeRuntimeLocalWorktree', () => {
     })
     const store = {
       getProjectHostSetups: () => [],
-      setWorktreeMeta: vi.fn((_id, updates) => ({ ...updates, hostId: 'local' }))
+      setWorktreeMeta: vi.fn((_target: HostWorktreeTarget, updates) => ({
+        ...updates,
+        hostId: 'local'
+      }))
     }
 
     await expect(
@@ -104,7 +111,9 @@ describe('materializeRuntimeLocalWorktree', () => {
         onMetadataPersisted: () => {
           order.push('metadata')
           return null
-        }
+        },
+        timing: createWorktreeCreateTimingRecorder()
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies every field read before its intentional filesystem failure.
       } as never)
     ).rejects.toThrow('link failed')
 

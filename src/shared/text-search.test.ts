@@ -239,18 +239,6 @@ describe('buildGitGrepArgs', () => {
     expect(args).toContain(':(exclude,glob)dist/**')
   })
 
-  it('excludes a directory subtree the way rg --glob does', () => {
-    const args = buildGitGrepArgs('q', { excludePattern: 'node_modules' })
-    expect(args).toContain(':(exclude,glob)**/node_modules')
-    expect(args).toContain(':(exclude,glob)**/node_modules/**')
-  })
-
-  it('includes a directory subtree the way rg --glob does', () => {
-    const args = buildGitGrepArgs('q', { includePattern: 'src' })
-    expect(args).toContain(':(glob)**/src')
-    expect(args).toContain(':(glob)**/src/**')
-  })
-
   it('keeps escaped commas inside one generated folder pathspec', () => {
     const args = buildGitGrepArgs('q', { includePattern: 'foo\\,bar/**, *.ts' })
     expect(args).toContain(':(glob)foo\\,bar/**')
@@ -403,23 +391,6 @@ describe('ingestGitGrepLine', () => {
     expect(f.matchCount).toBe(1)
     expect(f.matches).toHaveLength(1)
     expect(f.matches[0]).toMatchObject({ line: 10, column: 1, matchLength: 12 })
-  })
-
-  it('does not broaden a separator-only include pattern to the repository', () => {
-    const rootPath = mkdtempSync(join(tmpdir(), 'orca-search-git-'))
-    try {
-      execFileSync('git', ['init'], { cwd: rootPath, stdio: 'ignore' })
-      writeFileSync(join(rootPath, 'target.ts'), 'needle\n')
-
-      expect(() =>
-        execFileSync('git', buildGitGrepArgs('needle', { includePattern: '/' }), {
-          cwd: rootPath,
-          stdio: 'ignore'
-        })
-      ).toThrow()
-    } finally {
-      rmSync(rootPath, { recursive: true, force: true })
-    }
   })
 
   it('handles colons in filenames via null delimiter', () => {

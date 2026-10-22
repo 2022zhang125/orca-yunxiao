@@ -1,5 +1,6 @@
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc-operation'
-import { rpcUncheckedPayloadReader } from '../transport/rpc-reader-payload'
+import { rpcResultVariant } from '../transport/rpc-operation-result-reader'
+import { codexResetCreditReplySchema } from './codex-reset-credit-reply-schema'
 
 /**
  * Redeeming an earned Codex rate-limit reset credit.
@@ -19,7 +20,7 @@ export const codexResetCreditConsume = bindDeferredRpcOperation(
     method: 'accounts.consumeCodexResetCredit',
     acceptance: 'require-result-or-throw-message',
     barrier: 'after-caller-barrier',
-    read: rpcUncheckedPayloadReader('codex-reset-credit')
+    read: rpcResultVariant('codex-reset-credit', codexResetCreditReplySchema)
   })
 )
 
@@ -28,9 +29,9 @@ export type MobileCodexResetCreditRpcSender = Parameters<typeof codexResetCredit
 
 /**
  * The scope the host contract accepts, which pairs each runtime with the distro it may name. The
- * shared `CodexResetCreditExpectedScope` predates that pairing and is one type wider, so the
- * journal's schema is what holds the invariant; taken from the operation so no module here names
- * the params catalog.
+ * shared `CodexResetCreditExpectedScope` predates that pairing and is one type wider, so
+ * `CodexResetCreditExpectedScopeSchema` is what holds the invariant; taken from the operation so no
+ * module here names the params catalog.
  */
 export type MobileCodexResetCreditSendScope = Parameters<
   typeof codexResetCreditConsume.request

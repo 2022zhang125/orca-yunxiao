@@ -1,12 +1,18 @@
+import { normalizeAgentNativeChatPermissionModes } from '../../../shared/agent-chat-permission-mode'
+import { normalizeNativeChatAppearanceSettings } from '../../../shared/native-chat-appearance-settings'
 import type { GlobalSettings } from '../../../shared/global-settings-types'
+import { retireAtRestCommandSettings } from '../../native-chat/agent-session-wire/at-rest-command-context'
 import { normalizeDisabledTuiAgents } from '../../../shared/tui-agent-selection'
+import { normalizeNativeChatProviderChoices } from '../../../shared/native-chat-providers'
 import { resolveNestedWorkerMaxDepth } from '../../../shared/nested-worker-depth'
 import {
   normalizeTuiAgentArgsRecord,
   normalizeTuiAgentEnvRecord
 } from '../../../shared/tui-agent-launch-defaults'
 import { normalizeTerminalQuickCommands } from '../../../shared/terminal-quick-commands'
+import { assertTerminalQuickCommandsStorable } from '../../../shared/terminal-quick-command-prompt-limit'
 import { normalizeTerminalCustomThemes } from '../../../shared/terminal-custom-themes'
+import { normalizeTerminalDefaultShell } from '../../../shared/terminal-default-shell'
 import { normalizeTerminalCursorStyleDefault } from '../../../shared/terminal-cursor-style-settings'
 import { normalizeDesktopTerminalScrollbackRows } from '../../../shared/terminal-scrollback-policy'
 import { normalizeTerminalMinimumContrastRatio } from '../../../shared/terminal-minimum-contrast-settings'
@@ -18,6 +24,7 @@ import { normalizeAppIconId } from '../../../shared/app-icon'
 import { normalizeUiLanguage } from '../../../shared/ui-language'
 import { normalizeWorktreeVisibilityDefaults } from '../../../shared/external-worktree-visibility'
 import { normalizePRBotAuthorOverrides } from '../../../shared/pr-bot-author-overrides'
+import { normalizeMachineName } from '../../../shared/machine-name'
 import type { PersistedState } from '../../../shared/persisted-state-types'
 import {
   addMobilePairingCustomAddress,
@@ -43,24 +50,20 @@ import {
 export type SettingsMutationOperations = {
   state: PersistedState
   bumpLocalWorktreeScanGeneration: (repoId: string) => void
-  removeRetainedBlob: (
-    slot: Parameters<ProtectedSecretPersistence['removeRetainedBlob']>[0]
-  ) => void
+  removeRetainedBlob: ProtectedSecretPersistence['removeRetainedBlob']
   scheduleSave: () => void
   notifySettingsChanged: (updates: Partial<GlobalSettings>, originWebContentsId?: number) => void
 }
-
 export function updateSettings(
   operations: SettingsMutationOperations,
   updates: Partial<GlobalSettings>,
   options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
 ): GlobalSettings {
   const sanitizedUpdates = stripRetiredGlobalSettings(updates)
-  if ('opencodeSessionCookie' in updates && !updates.opencodeSessionCookie) {
-    operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.opencodeSessionCookie)
-  }
-  if ('httpProxyUrl' in updates && !updates.httpProxyUrl) {
-    operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.httpProxyUrl)
+  if (['actions', 'open', 'none'].includes(updates.terminalLinkClickBehavior ?? '')) {
+    // Loaded defaults are ambiguous; synchronize the legacy switch only on an explicit write.
+    sanitizedUpdates.terminalLinkActionPopoverEnabled =
+      updates.terminalLinkClickBehavior === 'actions'
   }
   // Why: coerce to boolean here (not the IPC edge) so every write path is covered and a truthy non-bool can't persist as "tray-minimize on".
   if ('minimizeToTrayOnClose' in updates) {
@@ -81,8 +84,23 @@ export function updateSettings(
       nestedWorkerMaxDepth: updates.nestedWorkerMaxDepth
     })
   }
+  if ('nativeChatPermissionMode' in updates || 'agentNativeChatPermissionModes' in updates) {
+    sanitizedUpdates.agentNativeChatPermissionModes = normalizeAgentNativeChatPermissionModes(
+      updates.agentNativeChatPermissionModes
+    )
+  }
+  if ('nativeChatAppearance' in updates) {
+    sanitizedUpdates.nativeChatAppearance = normalizeNativeChatAppearanceSettings(
+      updates.nativeChatAppearance
+    )
+  }
   if ('disabledTuiAgents' in updates) {
     sanitizedUpdates.disabledTuiAgents = normalizeDisabledTuiAgents(updates.disabledTuiAgents)
+  }
+  if ('nativeChatProviders' in updates) {
+    sanitizedUpdates.nativeChatProviders = normalizeNativeChatProviderChoices(
+      updates.nativeChatProviders
+    )
   }
   if ('worktreeVisibilityDefaults' in updates) {
     sanitizedUpdates.worktreeVisibilityDefaults = {
@@ -101,8 +119,14 @@ export function updateSettings(
     sanitizedUpdates.agentYoloDefaultsMigrated = true
   }
   if ('terminalQuickCommands' in updates) {
-    sanitizedUpdates.terminalQuickCommands = normalizeTerminalQuickCommands(
-      updates.terminalQuickCommands
+    const terminalQuickCommands = normalizeTerminalQuickCommands(updates.terminalQuickCommands)
+    // Every local and paired save lands here, so this is where an unstorable list is refused.
+    assertTerminalQuickCommandsStorable(terminalQuickCommands)
+    sanitizedUpdates.terminalQuickCommands = terminalQuickCommands
+  }
+  if ('terminalDefaultShell' in updates) {
+    sanitizedUpdates.terminalDefaultShell = normalizeTerminalDefaultShell(
+      updates.terminalDefaultShell
     )
   }
   if ('terminalCustomThemes' in updates) {
@@ -124,8 +148,7 @@ export function updateSettings(
       updates.terminalScrollbackRows
     )
   }
-  // Why here: every writer (desktop IPC, web RPC, CLI) crosses this boundary, so xterm can never be
-  // handed an out-of-range floor, and undefined stays undefined to mean "automatic" (#10754).
+  // Clamp here so every writer preserves "automatic" for undefined (#10754).
   if ('terminalMinimumContrastRatio' in updates) {
     sanitizedUpdates.terminalMinimumContrastRatio = normalizeTerminalMinimumContrastRatio(
       updates.terminalMinimumContrastRatio
@@ -182,6 +205,11 @@ export function updateSettings(
     sanitizedUpdates.prBotAuthorOverrides = normalizePRBotAuthorOverrides(
       updates.prBotAuthorOverrides
     )
+  }
+  // Why here: desktop IPC, the web RPC and the CLI all write through this boundary, so the name a
+  // runtime publishes is the trimmed, bounded form no matter which client set it.
+  if ('machineName' in updates) {
+    sanitizedUpdates.machineName = normalizeMachineName(updates.machineName)
   }
   if ('mobilePairingCustomAddress' in updates) {
     sanitizedUpdates.mobilePairingCustomAddress = normalizeMobilePairingCustomAddress(
@@ -252,12 +280,15 @@ export function updateSettings(
     }),
     ...(mergedTelemetry !== undefined ? { telemetry: mergedTelemetry } : {})
   }
-  if (
-    !Object.is(
-      previousSettings.localWindowsRuntimeDefault,
-      operations.state.settings.localWindowsRuntimeDefault
-    )
-  ) {
+  if ('opencodeSessionCookie' in updates && !updates.opencodeSessionCookie) {
+    operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.opencodeSessionCookie)
+  }
+  if ('httpProxyUrl' in updates && !updates.httpProxyUrl) {
+    operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.httpProxyUrl)
+  }
+  const previousRuntime = previousSettings.localWindowsRuntimeDefault
+  const nextRuntime = operations.state.settings.localWindowsRuntimeDefault
+  if (!Object.is(previousRuntime, nextRuntime)) {
     for (const repoId of new Set(operations.state.repos.map(({ id }) => id))) {
       operations.bumpLocalWorktreeScanGeneration(repoId)
     }
@@ -269,6 +300,7 @@ export function updateSettings(
       changedUpdates[String(key)] = operations.state.settings[key]
     }
   }
+  retireAtRestCommandSettings(Object.keys(changedUpdates))
   if (options.notifyListeners === true && Object.keys(changedUpdates).length > 0) {
     operations.notifySettingsChanged(changedUpdates, options.originWebContentsId)
   }

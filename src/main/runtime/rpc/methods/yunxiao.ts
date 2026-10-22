@@ -1,93 +1,22 @@
-import { z } from 'zod'
-import { defineMethod, type RpcMethod } from '../core'
+import { defineMethod } from '../core'
 import {
-  OptionalFiniteNumber,
-  OptionalPlainString,
-  OptionalString,
-  requiredString
-} from '../schemas'
+  AccountSelection,
+  Connect,
+  CreateWorkItem,
+  ListWorkItems,
+  SearchWorkItems,
+  SelectAccount,
+  WorkItemComment,
+  WorkItemFile,
+  WorkItemId,
+  WorkItemTypes,
+  WorkItemUpdate
+} from '../../../../shared/rpc-contract/yunxiao-params'
 
-const VALID_FILTERS = ['assigned', 'created', 'all', 'done'] as const
-const VALID_CATEGORIES = ['Req', 'Task', 'Bug'] as const
-
-const AccountSelection = z
-  .object({
-    accountId: OptionalString
-  })
-  .optional()
-
-const Connect = z.object({
-  organizationId: requiredString('Organization ID is required'),
-  accessToken: requiredString('Personal access token is required'),
-  endpoint: OptionalPlainString
-})
-
-const SelectAccount = z.object({
-  accountId: requiredString('Account ID is required')
-})
-
-const SearchWorkItems = z.object({
-  query: requiredString('Missing query'),
-  limit: OptionalFiniteNumber,
-  accountId: OptionalString
-})
-
-const ListWorkItems = z
-  .object({
-    filter: z.enum(VALID_FILTERS).optional(),
-    limit: OptionalFiniteNumber,
-    accountId: OptionalString,
-    projectId: OptionalString
-  })
-  .optional()
-
-const WorkItemId = z.object({
-  workItemId: requiredString('Work item ID is required'),
-  accountId: OptionalString
-})
-
-const WorkItemFile = z.object({
-  workItemId: requiredString('Work item ID is required'),
-  fileId: requiredString('File ID is required'),
-  accountId: OptionalString
-})
-
-const CreateWorkItem = z.object({
-  accountId: OptionalString,
-  spaceId: requiredString('Project is required'),
-  workItemTypeId: requiredString('Work item type is required'),
-  title: requiredString('Title is required'),
-  description: OptionalPlainString,
-  assigneeUserId: OptionalString
-})
-
-const WorkItemUpdate = z.object({
-  workItemId: requiredString('Work item ID is required'),
-  accountId: OptionalString,
-  updates: z.object({
-    title: OptionalString,
-    statusId: OptionalString,
-    assigneeUserId: z.union([z.string(), z.null()]).optional(),
-    priority: z.union([z.string(), z.null()]).optional(),
-    labels: z.array(z.string()).optional()
-  })
-})
-
-const WorkItemComment = z.object({
-  workItemId: requiredString('Work item ID is required'),
-  body: requiredString('Comment body is required'),
-  accountId: OptionalString
-})
-
-const WorkItemTypes = z.object({
-  spaceId: requiredString('Project is required'),
-  category: z.enum(VALID_CATEGORIES).optional(),
-  accountId: OptionalString
-})
-
-export const YUNXIAO_METHODS: RpcMethod[] = [
+export const YUNXIAO_METHODS = [
   defineMethod({
     name: 'yunxiao.connect',
+    permission: 'accounts-admin',
     params: Connect,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoConnect({
@@ -98,32 +27,38 @@ export const YUNXIAO_METHODS: RpcMethod[] = [
   }),
   defineMethod({
     name: 'yunxiao.disconnect',
+    permission: 'accounts-admin',
     params: AccountSelection,
     handler: async (params, { runtime }) => runtime.yunxiaoDisconnect(params?.accountId)
   }),
   defineMethod({
     name: 'yunxiao.selectAccount',
+    permission: 'accounts-admin',
     params: SelectAccount,
     handler: async (params, { runtime }) => runtime.yunxiaoSelectAccount(params.accountId.trim())
   }),
   defineMethod({
     name: 'yunxiao.status',
+    permission: 'workspace',
     params: null,
     handler: async (_params, { runtime }) => runtime.yunxiaoStatus()
   }),
   defineMethod({
     name: 'yunxiao.testConnection',
+    permission: 'workspace',
     params: AccountSelection,
     handler: async (params, { runtime }) => runtime.yunxiaoTestConnection(params?.accountId)
   }),
   defineMethod({
     name: 'yunxiao.searchWorkItems',
+    permission: 'workspace',
     params: SearchWorkItems,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoSearchWorkItems(params.query, params.limit, params.accountId)
   }),
   defineMethod({
     name: 'yunxiao.listWorkItems',
+    permission: 'workspace',
     params: ListWorkItems,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoListWorkItems(
@@ -135,12 +70,14 @@ export const YUNXIAO_METHODS: RpcMethod[] = [
   }),
   defineMethod({
     name: 'yunxiao.getWorkItem',
+    permission: 'workspace',
     params: WorkItemId,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoGetWorkItem(params.workItemId.trim(), params.accountId)
   }),
   defineMethod({
     name: 'yunxiao.getWorkItemFile',
+    permission: 'workspace',
     params: WorkItemFile,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoGetWorkItemFile(
@@ -151,6 +88,7 @@ export const YUNXIAO_METHODS: RpcMethod[] = [
   }),
   defineMethod({
     name: 'yunxiao.createWorkItem',
+    permission: 'workspace',
     params: CreateWorkItem,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoCreateWorkItem({
@@ -164,12 +102,14 @@ export const YUNXIAO_METHODS: RpcMethod[] = [
   }),
   defineMethod({
     name: 'yunxiao.updateWorkItem',
+    permission: 'workspace',
     params: WorkItemUpdate,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoUpdateWorkItem(params.workItemId.trim(), params.updates, params.accountId)
   }),
   defineMethod({
     name: 'yunxiao.addWorkItemComment',
+    permission: 'workspace',
     params: WorkItemComment,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoAddWorkItemComment(
@@ -180,17 +120,20 @@ export const YUNXIAO_METHODS: RpcMethod[] = [
   }),
   defineMethod({
     name: 'yunxiao.workItemComments',
+    permission: 'workspace',
     params: WorkItemId,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoWorkItemComments(params.workItemId.trim(), params.accountId)
   }),
   defineMethod({
     name: 'yunxiao.listProjects',
+    permission: 'workspace',
     params: AccountSelection,
     handler: async (params, { runtime }) => runtime.yunxiaoListProjects(params?.accountId)
   }),
   defineMethod({
     name: 'yunxiao.listWorkItemTypes',
+    permission: 'workspace',
     params: WorkItemTypes,
     handler: async (params, { runtime }) =>
       runtime.yunxiaoListWorkItemTypes(params.spaceId.trim(), params.category, params.accountId)

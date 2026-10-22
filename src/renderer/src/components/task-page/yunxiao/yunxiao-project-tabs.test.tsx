@@ -10,22 +10,22 @@ const projects = [
 
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-    function (this: HTMLElement) {
-      const left = this.textContent === 'Beta' ? 120 : 0
-      return {
-        x: left,
-        y: 0,
-        left,
-        right: left + 100,
-        top: 0,
-        bottom: 32,
-        width: 100,
-        height: 32,
-        toJSON: () => ({})
-      }
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const left = this.textContent === 'Beta' ? 120 : 0
+    return {
+      x: left,
+      y: 0,
+      left,
+      right: left + 100,
+      top: 0,
+      bottom: 32,
+      width: 100,
+      height: 32,
+      toJSON: () => ({})
     }
-  )
+  })
 })
 
 afterEach(() => {

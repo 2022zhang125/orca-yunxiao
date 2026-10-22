@@ -1,10 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', async () =>
   (await import('./createMainWindow-test-harness')).electronModuleMock()
-)
-vi.mock('@electron-toolkit/utils', async () =>
-  (await import('./createMainWindow-test-harness')).electronToolkitUtilsMock()
 )
 vi.mock('./macos-tahoe-release', async () =>
   (await import('./createMainWindow-test-harness')).macosTahoeReleaseMock()
@@ -56,6 +53,10 @@ describe('createMainWindow', () => {
     vi.useRealTimers()
   })
 
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('can defer renderer loading until startup IPC handlers are registered', () => {
     const webContents = {
       on: vi.fn(),
@@ -100,6 +101,8 @@ describe('createMainWindow', () => {
   // behind another window — or minimized — would strand the user on a page they
   // cannot see. The reveal must also survive the window's teardown unregistering.
   it('restores and focuses the window when the renderer requests a reveal', () => {
+    // The window is fully mocked; exercise the normal foreground policy without showing native UI.
+    vi.stubEnv('ORCA_BACKGROUND_LAUNCH', '')
     const browserWindowInstance = {
       webContents: {
         on: vi.fn(),
@@ -123,8 +126,8 @@ describe('createMainWindow', () => {
       setSize: vi.fn(),
       maximize: vi.fn(),
       show: vi.fn(),
-      loadFile: vi.fn(),
-      loadURL: vi.fn()
+      loadFile: vi.fn(() => Promise.resolve()),
+      loadURL: vi.fn(() => Promise.resolve())
     }
     browserWindowMock.mockImplementation(function () {
       return browserWindowInstance
@@ -138,6 +141,7 @@ describe('createMainWindow', () => {
     expect(reveal).toBeTypeOf('function')
     expect(browserWindowInstance.focus).not.toHaveBeenCalled()
 
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the listener ignores Electron's event payload.
     reveal?.({} as never)
 
     expect(browserWindowInstance.restore).toHaveBeenCalledTimes(1)

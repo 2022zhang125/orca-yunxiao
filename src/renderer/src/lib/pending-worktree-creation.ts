@@ -1,8 +1,11 @@
+import type { ExecutionHostId } from '../../../shared/execution-host'
+import type { FolderWorkspaceLinkedTask } from '../../../shared/folder-workspace-types'
 import type { TuiAgent } from '../../../shared/tui-agent'
 import type { WorkspaceSource as WorkspaceCreateTelemetrySource } from '../../../shared/workspace-source'
 import type {
   CreateSparseCheckoutRequest,
-  SetupDecision
+  SetupDecision,
+  WorktreeCheckoutProgress
 } from '../../../shared/worktree/create-types'
 import type { WorktreeStartupLaunch } from '../../../shared/worktree/launch-types'
 import type {
@@ -14,6 +17,7 @@ import type { AgentStartupPlan } from '@/lib/tui-agent-startup'
 import type { AgentStartedTelemetry } from '@/lib/worktree-startup-payload'
 import type { TaskSourceContext, WorkspaceRunContext } from '../../../shared/task-source-context'
 import type { AgentLaunchRoute } from '@/lib/agent-launch-routing'
+import { translate } from '@/i18n/i18n'
 
 /** Two-phase status reported by the main process while a worktree is created.
  *  `queued` covers waiting for a slot in the bounded background-create queue;
@@ -30,15 +34,12 @@ export type WorktreeCreationPhase =
 
 export type WorktreeCreationProgressMode = 'stepped' | 'indeterminate'
 
-/**
- * Everything needed to run a worktree create in the background and reproduce it
- * verbatim on retry. Captured at the composer's submit cut point — after all
- * interactive preflight (trust/setup decisions) has resolved — so the modal can
- * close immediately and the work outlives it. Must stay plain-serializable
- * (no closures/refs) so a pending entry can hold it for the panel's Retry.
- */
+/** Serializable creation intent, including any script checks deferred until
+ * after the composer closes. Retained by the pending panel for Retry. */
 export type WorktreeCreationRequest = {
   repoId: string
+  /** Execution owner retained after script preparation, including retries. */
+  executionHostId?: ExecutionHostId
   /** Source host/account that produced the linked task. Kept separate from the
    *  run context so Retry does not infer provider ownership from the run host. */
   taskSourceContext?: TaskSourceContext | null
@@ -77,9 +78,18 @@ export type WorktreeCreationRequest = {
   baseBranch?: string
   compareBaseRef?: string
   setupDecision: SetupDecision
-  /** Reuse the primary checkout's installed dependencies via symlink rather than
-   *  running setup for this workspace. See `CreateWorktreeArgs`. */
+  /** Reuse the primary checkout's installed dependencies instead of running setup again. */
   shareDependencyDirectories?: boolean
+  /** Inspect and confirm scripts on the captured host after the composer closes. */
+  hookPreparation?: {
+    executionHostId?: ExecutionHostId
+    confirmVmRecipe?: boolean
+    issueCommand?: {
+      provider: FolderWorkspaceLinkedTask['provider'] | null
+      issueNumber: number
+      artifactUrl: string | null
+    }
+  }
   sparseCheckout?: CreateSparseCheckoutRequest
   telemetrySource?: WorkspaceCreateTelemetrySource
   linkedIssue?: number
@@ -98,9 +108,7 @@ export type WorktreeCreationRequest = {
   linkedGitLabMR?: number
   linkedGitLabIssue?: number
   linkedYunxiaoWorkItem?: string | null
-  /** Quiet background create: keep the user's current view instead of fronting
-   *  the creation panel, and never activate the workspace on completion. The
-   *  launching surface (e.g. the 云效 task list) shows progress its own way. */
+  /** Keep the current view active while this background workspace is created. */
   stayOnCurrentView?: boolean
   linkedBitbucketPR?: number | null
   linkedAzureDevOpsPR?: number | null
@@ -129,6 +137,8 @@ export type WorktreeCreationRequest = {
   /** When the composer stays open for sequential creates, completion must not
    *  steal focus from the next workspace name field. */
   suppressTerminalFocusOnCompletion?: boolean
+  /** "None" in the composer: when setup runs, open only its tab instead of an extra shell. */
+  setupOnly?: boolean
 }
 
 /** Renderer-only, session-ephemeral record of an in-flight (or failed) worktree
@@ -152,6 +162,9 @@ export type PendingWorktreeCreation = {
   loaderVisible: boolean
   error?: string
   provisioningLog?: string
+  /** Git's checkout meter during a local `git worktree add`; absent when git
+   *  printed none (fast or sparse checkouts, SSH and runtime creates). */
+  checkoutProgress?: WorktreeCheckoutProgress
   request: WorktreeCreationRequest
 }
 
@@ -179,30 +192,60 @@ export function findPendingLinkedWorkItemCreationId(
 }
 
 export function getInitialWorktreeCreationPhase(
-  request: Pick<WorktreeCreationRequest, 'ephemeralVmRecipe' | 'ephemeralVmRuntimeId'>
+  request: Pick<
+    WorktreeCreationRequest,
+    'hookPreparation' | 'ephemeralVmRecipe' | 'ephemeralVmRuntimeId'
+  >
 ): WorktreeCreationPhase {
+  if (request.hookPreparation) {
+    return 'preparing'
+  }
   return request.ephemeralVmRecipe && !request.ephemeralVmRuntimeId ? 'provisioning-vm' : 'fetching'
+}
+
+/** The checkout meter to show, or null. Gated on the live phase so a value left
+ *  from an earlier attempt never shows under another phase or on an error. */
+export function getVisibleCheckoutProgress(
+  entry: Pick<PendingWorktreeCreation, 'status' | 'phase' | 'checkoutProgress'>
+): WorktreeCheckoutProgress | null {
+  return entry.status === 'creating' && entry.phase === 'creating'
+    ? (entry.checkoutProgress ?? null)
+    : null
 }
 
 /** Human-readable progress line for an in-flight create, shared by the in-frame
  *  loader and the sidebar row so the two never drift. Caller handles the error
  *  case; this only covers the in-progress states. */
 export function getCreationProgressLabel(
-  entry: Pick<PendingWorktreeCreation, 'phase' | 'indeterminate' | 'request'>
+  entry: Pick<
+    PendingWorktreeCreation,
+    'status' | 'phase' | 'indeterminate' | 'request' | 'checkoutProgress'
+  >
 ): string {
-  // Why before the indeterminate check: a queued create has not started on any
-  // host yet, so "setting up" would claim work that is not running.
   if (entry.phase === 'queued') {
-    return 'Waiting to start…'
+    return translate('auto.lib.pendingWorktreeCreation.waitingToStart', 'Waiting to start…')
+  }
+  const checkout = getVisibleCheckoutProgress(entry)
+  if (checkout) {
+    return translate(
+      'auto.lib.pendingWorktreeCreation.checkingOutFiles',
+      'Checking out files… {{percent}}%',
+      { percent: checkout.percent }
+    )
   }
   if (entry.phase === 'provisioning-vm') {
-    return 'Provisioning VM…'
+    return translate('auto.lib.pendingWorktreeCreation.provisioningVm', 'Provisioning VM…')
   }
   if (entry.indeterminate) {
-    return 'Setting up your workspace…'
+    return translate(
+      'auto.lib.pendingWorktreeCreation.settingUpWorkspace',
+      'Setting up your workspace…'
+    )
   }
   if (entry.phase === 'preparing') {
-    return 'Preparing workspace…'
+    return translate('auto.lib.pendingWorktreeCreation.preparingWorkspace', 'Preparing workspace…')
   }
-  return entry.phase === 'creating' ? 'Creating worktree…' : 'Fetching base branch…'
+  return entry.phase === 'creating'
+    ? translate('auto.lib.pendingWorktreeCreation.creatingWorktree', 'Creating worktree…')
+    : translate('auto.lib.pendingWorktreeCreation.fetchingBaseBranch', 'Fetching base branch…')
 }
