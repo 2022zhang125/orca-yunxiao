@@ -3,6 +3,22 @@ import { WorktreeCreate } from './worktree-create-schemas'
 import { WorktreeActivate, WorktreeSet } from './worktree-schemas'
 
 describe('worktree RPC schemas', () => {
+  it('preserves Yunxiao links and dependency sharing through the shared create contract', () => {
+    expect(
+      WorktreeCreate.parse({
+        repo: 'repo-1',
+        linkedYunxiaoWorkItem: 'DEMO-8',
+        shareDependencyDirectories: true
+      })
+    ).toMatchObject({ linkedYunxiaoWorkItem: 'DEMO-8', shareDependencyDirectories: true })
+    expect(WorktreeSet.parse({ worktree: 'wt-1', linkedYunxiaoWorkItem: 'DEMO-8' })).toMatchObject({
+      linkedYunxiaoWorkItem: 'DEMO-8'
+    })
+    expect(WorktreeSet.parse({ worktree: 'wt-1', linkedYunxiaoWorkItem: null })).toMatchObject({
+      linkedYunxiaoWorkItem: null
+    })
+  })
+
   it('accepts optional display-name provenance values', () => {
     expect(
       WorktreeCreate.parse({ repo: 'repo-1', name: 'feature', displayNameKind: 'user' })
