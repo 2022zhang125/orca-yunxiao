@@ -2077,7 +2077,11 @@
       "projectHostSetupOptions": {
         "locationNotSet": "프로젝트 위치가 설정되지 않음",
         "hostLocalGitProject": "이 프로젝트에 일치하는 Git 원격이 없습니다",
-        "hostLocalFolderProject": "폴더 프로젝트는 다른 호스트에 연결할 수 없습니다"
+        "hostLocalFolderProject": "폴더 프로젝트는 다른 호스트에 연결할 수 없습니다",
+        "pendingNotSetUp": "이 호스트에서 추적 중이지만 프로젝트가 설정되지 않음",
+        "pendingSettingUp": "프로젝트 설정 진행 중",
+        "pendingError": "프로젝트 설정에 확인이 필요함",
+        "pendingUnsupported": "이 호스트에서 지원되지 않는 프로젝트"
       },
       "updateCheckClickOptions": {
         "releaseHint": "{{rcKey}}+클릭으로 최신 출시 후보(RC)를, {{perfKey}}+클릭으로 최신 성능 테스트 빌드를 확인합니다.",
@@ -23463,6 +23467,12 @@
       "pending": "다시 여는 중…",
       "caveat": "그러면 이 페이지의 마지막 주소에 있는 원격 호스트에 새 페이지가 열립니다. 로그인된 상태와 기타 임시 페이지 상태는 다를 수 있으며 양식 제출 시 제공된 페이지가 공백으로 열립니다.",
       "failed": "원격 호스트에서 이 페이지를 열 수 없습니다. 연결을 확인하고 다시 시도해 보세요."
+    },
+    "deviceMove": {
+      "toThisComputer": "이 컴퓨터에서 열기",
+      "toHost": "{{host}}에서 열기",
+      "tooltip": "이 주소를 반대쪽의 새 탭에서 열고 이 탭을 닫습니다. 다시 로그인해야 할 수 있습니다.",
+      "failedToThisComputer": "이 컴퓨터에서 이 페이지를 열 수 없습니다."
     },
     "sshRoute": {
       "preparingTitle": "SSH 호스트를 통해 연결",
