@@ -7,13 +7,13 @@ const mocks = vi.hoisted(() => ({
   runHook: vi.fn()
 }))
 
-vi.mock('../hooks', () => ({
+vi.mock('../workspace-hooks/hooks', () => ({
   getEffectiveHooks: mocks.effectiveHooks,
   loadHooks: () => null,
   runHook: mocks.runHook
 }))
 
-import { prepareRuntimeLocalWorktreeSetup } from './runtime-local-worktree-setup'
+import { prepareRuntimeLocalWorktreeSetup } from './workspaces/creation/runtime-local-worktree-setup'
 
 const askRepo: Repo = {
   id: 'repo-1',

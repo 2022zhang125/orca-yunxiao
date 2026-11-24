@@ -2,16 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Session } from './session'
-import { IMMEDIATE_KILL_PHYSICAL_EXIT_TIMEOUT_MS } from './session-termination-controller'
-import type { SubprocessHandle } from './session-subprocess-handle'
-import { TerminalHost } from './terminal-host'
-import type { TuiAgent } from '../../shared/tui-agent'
+import { Session } from './sessions/session'
+import { IMMEDIATE_KILL_PHYSICAL_EXIT_TIMEOUT_MS } from './sessions/immediate-kill-reply-budget'
+import type { SubprocessHandle } from './sessions/session-subprocess-handle'
+import { TerminalHost } from './terminal-host/terminal-host'
+import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 
 vi.mock('../pty-process-liveness', () => ({ isProcessAlive: vi.fn(() => true) }))
 
 const killWithDescendantSweepMock = vi.hoisted(() => vi.fn())
-vi.mock('../pty-descendant-termination', () => ({
+vi.mock('../pty/process-retirement/pty-descendant-termination', () => ({
   killWithDescendantSweep: killWithDescendantSweepMock
 }))
 

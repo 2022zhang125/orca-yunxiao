@@ -14,18 +14,18 @@ vi.mock('../ipc/worktree-symlinks', () => ({
   createWorktreeLinkedPaths: mocks.createWorktreeLinkedPaths,
   createWorktreeSharedPaths: mocks.createWorktreeSharedPaths
 }))
-vi.mock('../git/worktree-include-file', () => ({
+vi.mock('../git/worktrees/content-paths/worktree-include-file', () => ({
   resolveWorktreeIncludePaths: mocks.resolveWorktreeIncludePaths
 }))
-vi.mock('../git/worktree-shared-directories', () => ({
+vi.mock('../git/worktrees/content-paths/worktree-shared-directories', () => ({
   resolveWorktreeSharedDirectories: mocks.resolveWorktreeSharedDirectories
 }))
 vi.mock('../git/worktree-dependency-directories', () => ({
   resolveWorktreeDependencyDirectories: mocks.resolveWorktreeDependencyDirectories
 }))
 
-import { materializeRuntimeLocalWorktree } from './runtime-local-worktree-materialization'
-import { createWorktreeCreateTimingRecorder } from '../worktree-create-timing'
+import { materializeRuntimeLocalWorktree } from './workspaces/creation/runtime-local-worktree-materialization'
+import { createWorktreeCreateTimingRecorder } from '../workspaces/creation/worktree-create-timing'
 import type { HostWorktreeTarget } from '../../shared/worktree/host-qualified-identity'
 
 describe('materializeRuntimeLocalWorktree', () => {

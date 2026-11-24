@@ -1,3 +1,5 @@
+import type { TaskSourceContext } from '../../../../shared/task-source-context'
+import type { TaskSourceHostAvailability } from '../task-source-context-summary'
 import {
   automationHostReselectionMessage,
   type AutomationCapturedOwner
@@ -17,13 +19,11 @@ import {
 } from '../../../../shared/protocol-version'
 import type { AutomationHostTarget } from './automation-host-client'
 import type { SshConnectionState } from '../../../../shared/ssh-types'
-import type { TaskSourceContext } from '../../../../shared/task-source-context'
 import type { ProjectHostSetup } from '../../../../shared/project-types'
 import type { Repo } from '../../../../shared/repo-types'
-import type { RuntimeEnvironmentStatus } from '../../../../shared/runtime-host-status'
+import type { RuntimeEnvironmentStatus } from '../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { RuntimeEnvironmentSshBucket } from '../../store/slices/runtime-environment-ssh'
-import type { TaskSourceHostAvailability } from '../task-source-context-summary'
 
 import type { AutomationTargetAvailability } from './automation-target-availability-types'
 export type { AutomationTargetAvailability } from './automation-target-availability-types'
@@ -37,8 +37,8 @@ type AutomationTargetAvailabilityArgs = {
   sshConnectionStates: ReadonlyMap<string, Pick<SshConnectionState, 'status'>>
   sshStateByEnvironment?: ReadonlyMap<string, RuntimeEnvironmentSshBucket>
   runtimeStatusByEnvironmentId?: ReadonlyMap<string, RuntimeEnvironmentStatus>
-  automationHostTarget?: AutomationHostTarget | null
   sourceHostAvailability?: readonly TaskSourceHostAvailability[]
+  automationHostTarget?: AutomationHostTarget | null
 }
 
 export function getAutomationTargetAvailability({

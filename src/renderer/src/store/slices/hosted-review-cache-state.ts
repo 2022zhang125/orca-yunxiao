@@ -7,8 +7,8 @@ import type {
   HostedReviewForBranchOutcome,
   HostedReviewForBranchReply,
   HostedReviewInfo
-} from '../../../../shared/hosted-review'
-import { hostedReviewForBranchOutcome } from '../../../../shared/hosted-review'
+} from '../../../../shared/source-control/hosted-review/hosted-review-contracts'
+import { hostedReviewForBranchOutcome } from '../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import type { Repo } from '../../../../shared/repo-types'
 import type { PRInfo } from '../../../../shared/github/pull-request-types'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host'
@@ -45,9 +45,13 @@ export type HostedReviewFetchOptions = {
   /** An explicit Refresh: may start a stopped WSL distro. Local IPC only. */
   wakeWslDistro?: boolean
 }
-export type CreateHostedReviewStoreInput = CreateHostedReviewInput & { repoId?: string | null }
+export type CreateHostedReviewStoreInput = CreateHostedReviewInput & {
+  repoId?: string | null
+  repoOwnerExecutionHostId?: string
+}
 export type CreateStackedHostedReviewStoreInput = CreateStackedHostedReviewInput & {
   repoId?: string | null
+  repoOwnerExecutionHostId?: string
 }
 
 const CACHE_TTL_MS = 60_000

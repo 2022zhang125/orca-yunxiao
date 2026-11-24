@@ -1,6 +1,6 @@
 import { readdir, lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { checkIgnoredPaths } from './check-ignored-paths'
+import { checkIgnoredPaths } from './source-control/check-ignored-paths'
 import type { GitRuntimeOptions } from './git-runtime-options'
 
 // Why: a batch of one-click fix worktrees each ran the repo's setup script, so N

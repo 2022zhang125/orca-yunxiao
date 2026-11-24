@@ -9,8 +9,8 @@ import { translate } from '@/i18n/i18n'
 import type { LinkedWorkItemSummary } from '@/lib/new-workspace'
 import { getLinkedWorkItemSuggestedName, getLinkedWorkItemWorkspaceName } from '@/lib/new-workspace'
 import { getProviderRuntimeContextKey } from '@/lib/provider-runtime-context'
-import { runBackgroundWorktreeCreation } from '@/lib/worktree-creation-flow'
-import { activateAndRevealWorktree } from '@/lib/worktree-activation'
+import { runBackgroundWorktreeCreation } from '@/lib/workspace/creation/worktree-creation-flow'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import {
   buildYunxiaoFixWorkspaceRequest,
   YUNXIAO_FIX_AGENT

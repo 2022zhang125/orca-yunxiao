@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { IMMEDIATE_KILL_PHYSICAL_EXIT_TIMEOUT_MS } from './session-termination-controller'
-import type { SubprocessHandle } from './session-subprocess-handle'
-import { TerminalHost } from './terminal-host'
-import type { TuiAgent } from '../../shared/tui-agent'
+import { IMMEDIATE_KILL_PHYSICAL_EXIT_TIMEOUT_MS } from './sessions/immediate-kill-reply-budget'
+import type { SubprocessHandle } from './sessions/session-subprocess-handle'
+import { TerminalHost } from './terminal-host/terminal-host'
+import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 
 // An immediate kill must not acknowledge teardown until the child is physically
 // gone — destructive worktree removal fails closed on anything less. The two
@@ -11,7 +11,7 @@ import type { TuiAgent } from '../../shared/tui-agent'
 // than stranded alive for the daemon's life.
 
 const killWithDescendantSweepMock = vi.hoisted(() => vi.fn())
-vi.mock('../pty-descendant-termination', () => ({
+vi.mock('../pty/process-retirement/pty-descendant-termination', () => ({
   killWithDescendantSweep: killWithDescendantSweepMock
 }))
 

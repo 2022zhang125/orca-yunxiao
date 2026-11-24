@@ -17,10 +17,10 @@ vi.mock('@/store/selectors', () => ({
     workspaceStatus: mocks.workspaceStatus
   })
 }))
-vi.mock('@/components/sidebar/useWorktreeAgentRows', () => ({
+vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: () => mocks.states
 }))
-vi.mock('@/components/sidebar/worktree-card-agent-summary', () => ({
+vi.mock('@/components/sidebar/workspace-card/activity/worktree-card-agent-summary', () => ({
   getAgentDotState: (state: AgentDotState) => state
 }))
 vi.mock('@/components/task-page-yunxiao-work-item-detail', () => ({

@@ -1,12 +1,13 @@
 import { z } from 'zod'
-import { WorkspaceAttachmentsSchema } from '../workspace-attachment-schema'
-import { WorkspaceLinkedItemSchema } from '../workspace-linked-item-schema'
+import { WorkspaceAttachmentsSchema } from '../workspace-attachments/workspace-attachment-schema'
+import { WorkspaceLinkedItemSchema } from '../workspace-attachments/workspace-linked-item-schema'
 import { TaskSourceContextSchema } from '../task-source-context-schema'
 import { workspaceSourceSchema } from '../telemetry-events'
 import { RUNTIME_NAVIGATION_TARGETS } from '../runtime-navigation'
-import { sleepingAgentLaunchConfigSchema } from '../workspace-session-sleeping-agents'
-import { isTuiAgent } from '../tui-agent-config'
+import { sleepingAgentLaunchConfigSchema } from '../workspace-session/workspace-session-sleeping-agents'
+import { isTuiAgent } from '../agent-launch/catalog/tui-agent-config'
 import { LaunchSourceParam } from './launch-source-param'
+import { CrossStoreParentRefSchema } from './cross-store-parent-params'
 import {
   OptionalBoolean,
   OptionalFiniteNumber,
@@ -90,6 +91,12 @@ export const WorktreeCreate = z
     parentWorkspaceOrigin: z.literal('manual').optional(),
     envParentWorkspace: OptionalString,
     parentWorktree: OptionalString,
+    /** Sent only to hosts advertising worktree.lineage.crossMachine; older hosts strip it. */
+    crossStoreParent: CrossStoreParentRefSchema.optional(),
+    // No parent flag: the caller's own workspace implied it.
+    crossStoreParentInferredFrom: z
+      .enum(['env-workspace', 'terminal-context', 'cwd-context', 'orchestration-context'])
+      .optional(),
     cwdParentWorktree: OptionalString,
     // Absent on older clients: retain the existing cwd parent.
     cwdParentAmbiguous: z.literal(true).optional(),
@@ -116,6 +123,9 @@ export const WorktreeCreate = z
     // Why: some clients (e.g. desktop) pass a pre-built launch command so the
     // first terminal pane launches the selected agent instead of an idle shell.
     // Clients that can't quote for the host shell send `startupAgent` instead.
+    // A malformed hash never matches, so the host skips setup rather than running unapproved content.
+    approvedSetupHash: z.string().max(128).optional(),
+    // Desktop can prequote startup commands; clients unable to quote for the host send startupAgent.
     startupCommand: OptionalString,
     startupEnv: z.record(z.string(), z.string()).optional(),
     startupLaunchConfig: sleepingAgentLaunchConfigSchema,
@@ -142,13 +152,19 @@ export const WorktreeCreate = z
   })
   .superRefine((params, ctx) => {
     assertLinkedWorkItemSourceContextMatch(params, ctx)
-    if ((params.parentWorkspace || params.parentWorktree) && params.noParent === true) {
+    if (
+      (params.parentWorkspace || params.parentWorktree || params.crossStoreParent) &&
+      params.noParent === true
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Choose either one parent selector or --no-parent.'
       })
     }
-    if (params.parentWorkspace && params.parentWorktree) {
+    if (
+      [params.parentWorkspace, params.parentWorktree, params.crossStoreParent].filter(Boolean)
+        .length > 1
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Choose either one parent selector or --no-parent.'

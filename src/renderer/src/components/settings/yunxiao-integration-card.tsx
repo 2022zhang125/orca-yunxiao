@@ -9,10 +9,13 @@ import {
   hasRemoteProviderRuntime
 } from '@/lib/provider-runtime-context'
 import { useAppStore } from '@/store'
-import { IntegrationCardDetails, IntegrationCardShell } from './integration-card-shell'
-import { useIntegrationSubordinateRowClass } from './integration-card-presentation'
-import { getProviderAccountScope } from './provider-account-scope'
-import { ProviderHostScopeControl } from './ProviderHostScopeControl'
+import {
+  IntegrationCardDetails,
+  IntegrationCardShell
+} from '../integrations/presentation/integration-card-shell'
+import { useIntegrationSubordinateRowClass } from '../integrations/presentation/integration-card-presentation'
+import { getProviderAccountScope } from '../provider-accounts/provider-account-scope'
+import { ProviderHostScopeControl } from '../provider-accounts/ProviderHostScopeControl'
 import { translate } from '@/i18n/i18n'
 
 type VerificationResult = { state: 'ok' | 'error'; error?: string }

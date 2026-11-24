@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Session } from './session'
-import { IMMEDIATE_KILL_PHYSICAL_EXIT_TIMEOUT_MS } from './session-termination-controller'
+import { Session } from './sessions/session'
+import { IMMEDIATE_KILL_PHYSICAL_EXIT_TIMEOUT_MS } from './sessions/immediate-kill-reply-budget'
 
 // A force-killed PTY normally proves its own death through the subprocess exit
 // event. When that event is lost — a Windows ConPTY handle held open by a

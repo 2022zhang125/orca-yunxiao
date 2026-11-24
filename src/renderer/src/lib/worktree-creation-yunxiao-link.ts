@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store'
-import type { WorktreeCreationRequest } from '@/lib/pending-worktree-creation'
+import type { WorktreeCreationRequest } from '@/lib/workspace/creation/pending-worktree-creation'
 
 /**
  * Stamps the 云效 back-reference once the workspace exists, rather than

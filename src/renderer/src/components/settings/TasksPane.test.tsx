@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { TaskProvider } from '../../../../shared/task-providers'
-import type { TaskProviderReadiness } from './task-source-setup-state'
-import { TasksPane } from './TasksPane'
+import type { TaskProviderReadiness } from './tasks/task-source-setup-state'
+import { TasksPane } from './tasks/TasksPane'
 
 const mocks = vi.hoisted(() => ({
   readiness: {} as Record<TaskProvider, TaskProviderReadiness>,
@@ -24,15 +24,15 @@ const mocks = vi.hoisted(() => ({
   jiraSetupProps: [] as { onOpenIntegrations: () => void }[]
 }))
 
-vi.mock('./use-task-source-provider-readiness', () => ({
+vi.mock('./tasks/use-task-source-provider-readiness', () => ({
   useTaskSourceProviderReadiness: () => mocks.readiness
 }))
 
-vi.mock('./use-integration-provider-status-refresh', () => ({
+vi.mock('../../hooks/use-integration-provider-status-refresh', () => ({
   useIntegrationProviderStatusRefresh: vi.fn()
 }))
 
-vi.mock('./TaskSourceLinearSetup', () => ({
+vi.mock('./tasks/TaskSourceLinearSetup', () => ({
   TaskSourceLinearSetup: (props: {
     connected: boolean
     checking: boolean
@@ -43,7 +43,7 @@ vi.mock('./TaskSourceLinearSetup', () => ({
   }
 }))
 
-vi.mock('./TaskSourceSimpleSetup', () => ({
+vi.mock('./tasks/TaskSourceSimpleSetup', () => ({
   CodeHostSetupSteps: (props: {
     providerLabel: string
     unavailable?: boolean

@@ -6,10 +6,10 @@ import { YUNXIAO_FIX_PHASE_SETTLE_MS } from '@/lib/yunxiao-fix-phase-announcemen
 import { useYunxiaoFixWorkflow } from './use-yunxiao-fix-workflow'
 
 const mocks = vi.hoisted(() => ({ states: [] as AgentDotState[] }))
-vi.mock('@/components/sidebar/useWorktreeAgentRows', () => ({
+vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: (_id: string, active: boolean) => (active ? mocks.states : [])
 }))
-vi.mock('@/components/sidebar/worktree-card-agent-summary', () => ({
+vi.mock('@/components/sidebar/workspace-card/activity/worktree-card-agent-summary', () => ({
   getAgentDotState: (state: AgentDotState) => state
 }))
 

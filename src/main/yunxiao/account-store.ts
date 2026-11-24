@@ -7,7 +7,7 @@ import {
   credentialFileHasContent,
   readStoredCredentialToken,
   writeEncryptedCredential
-} from '../integration-credential-file'
+} from '../credentials/integration-credential-file'
 import {
   YUNXIAO_DEFAULT_ENDPOINT,
   type YunxiaoAccount,

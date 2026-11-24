@@ -10,7 +10,7 @@ import {
   isTaskProviderReady,
   resolveStickyAutoExpandedTaskProvider,
   type TaskProviderReadiness
-} from './task-source-setup-state'
+} from './tasks/task-source-setup-state'
 
 const ORDER: readonly TaskProvider[] = ['github', 'gitlab', 'linear', 'jira', 'yunxiao']
 
