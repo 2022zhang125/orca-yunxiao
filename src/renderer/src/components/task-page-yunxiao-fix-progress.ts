@@ -1,4 +1,4 @@
-import type { AgentDotState } from '@/components/AgentStateDot'
+import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
 import type { Worktree } from '../../../shared/worktree/types'
 import type { YunxiaoWorkItem } from '../../../shared/yunxiao-types'
 import type { DEFAULT_WORKSPACE_STATUSES } from '../../../shared/workspace/status/workspace-status-defaults'

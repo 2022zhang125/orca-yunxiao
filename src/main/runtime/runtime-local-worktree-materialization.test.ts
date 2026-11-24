@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   resolveWorktreeDependencyDirectories: vi.fn(async (): Promise<string[]> => [])
 }))
 
-vi.mock('../ipc/worktree-symlinks', () => ({
+vi.mock('../ipc/worktrees/linked-paths/worktree-symlinks', () => ({
   createWorktreeCopiedPaths: mocks.createWorktreeCopiedPaths,
   createWorktreeLinkedPaths: mocks.createWorktreeLinkedPaths,
   createWorktreeSharedPaths: mocks.createWorktreeSharedPaths

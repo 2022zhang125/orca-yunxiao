@@ -1,11 +1,11 @@
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
-import type { TaskSourceHostAvailability } from '../../task-source-context-summary'
+import type { TaskSourceHostAvailability } from '../../task-page/source-selection/task-source-context-summary'
 import {
   automationHostReselectionMessage,
   type AutomationCapturedOwner
 } from './automation-captured-owner'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
-import { parseExecutionHostId } from '../../../../../shared/execution-host'
+import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import {
   setupHostMatchesRunContext,
   repoHostMatchesRunContext
@@ -56,6 +56,10 @@ export function getAutomationTargetAvailability(
   }: AutomationTargetAvailabilityArgs,
   t: Translate = translate
 ): AutomationTargetAvailability {
+  // A bot run needs no project; the host checks the bot itself and refuses a deleted or paused one.
+  if (automation.bot) {
+    return { canRunNow: true, reason: 'available', message: null }
+  }
   const reselection = automationHostReselectionMessage(capturedOwner, t)
   if (reselection) {
     return unavailable('host-reselection', reselection)

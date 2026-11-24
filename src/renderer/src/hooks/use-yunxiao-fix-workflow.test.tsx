@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AgentDotState } from '@/components/AgentStateDot'
+import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
 import { YUNXIAO_FIX_PHASE_SETTLE_MS } from '@/lib/yunxiao-fix-phase-announcement'
 import { useYunxiaoFixWorkflow } from './use-yunxiao-fix-workflow'
 

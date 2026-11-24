@@ -4,7 +4,7 @@ import type {
   YunxiaoWorkItem,
   YunxiaoWorkItemFilter
 } from '../../../../shared/yunxiao-types'
-import { isIntegrationCredentialDecryptionError } from '../../../../shared/integration-credential-errors'
+import { isIntegrationCredentialDecryptionError } from '../../../../shared/secure-storage/integration-credential-errors'
 import { announceYunxiaoWorkItemListChanges } from '@/lib/yunxiao-work-item-change-toasts'
 import {
   canWriteYunxiaoReadResult,

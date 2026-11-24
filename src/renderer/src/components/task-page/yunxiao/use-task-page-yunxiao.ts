@@ -20,7 +20,7 @@ import {
 } from '@/lib/yunxiao-fix-workspace-request'
 import { yunxiaoGetWorkItemFile } from '@/runtime/runtime-yunxiao-client'
 import { useAppStore } from '@/store'
-import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host'
+import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import {
   getTaskSourceRuntimeSettings,

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ImageIcon, Loader2 } from 'lucide-react'
 
-import CommentMarkdown from '@/components/sidebar/CommentMarkdown'
+import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import {
   hasStructuredDefectReport,
   parseYunxiaoDefectReport,

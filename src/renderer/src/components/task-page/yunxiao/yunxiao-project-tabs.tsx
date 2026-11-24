@@ -6,7 +6,7 @@ import {
   horizontalListSortingStrategy,
   useSortable
 } from '@dnd-kit/sortable'
-import { TabDragPointerSensor } from '@/components/tab-group/tab-drag-pointer-sensor'
+import { TabDragPointerSensor } from '@/components/tab-group/drag/tab-drag-pointer-sensor'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/class-names'

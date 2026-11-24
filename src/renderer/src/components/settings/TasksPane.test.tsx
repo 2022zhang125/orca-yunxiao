@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { TaskProvider } from '../../../../shared/work-items/task-providers'
 import type { TaskProviderReadiness } from './tasks/task-source-setup-state'
 import { TasksPane } from './tasks/TasksPane'
@@ -28,7 +28,7 @@ vi.mock('./tasks/use-task-source-provider-readiness', () => ({
   useTaskSourceProviderReadiness: () => mocks.readiness
 }))
 
-vi.mock('../../hooks/use-integration-provider-status-refresh', () => ({
+vi.mock('../../runtime/hosts/observations/use-integration-provider-status-refresh', () => ({
   useIntegrationProviderStatusRefresh: vi.fn()
 }))
 

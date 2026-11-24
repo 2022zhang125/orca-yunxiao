@@ -5,7 +5,7 @@ vi.mock('../i18n/main-i18n', () => ({
     fallback.replace(/\{\{(\w+)\}\}/g, (match, name: string) => String(options?.[name] ?? match))
 }))
 
-import { buildNotificationOptions } from './notification-options'
+import { buildNotificationOptions } from './notifications/notification-options'
 
 describe('buildNotificationOptions for a 云效 change', () => {
   it('names a new work item by type and serial, with its title as the body', () => {

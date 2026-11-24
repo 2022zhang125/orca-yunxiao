@@ -1,7 +1,7 @@
 import type * as HookConfig from '../workspace-hooks/effective-hook-config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Repo } from '../../shared/repository/repo-types'
-import { getDefaultRepoHookSettings } from '../../shared/constants'
+import { getDefaultRepoHookSettings } from '../../shared/workspace-setup/repo-hook-settings-defaults'
 
 const mocks = vi.hoisted(() => ({
   effectiveHooks: vi.fn(),
