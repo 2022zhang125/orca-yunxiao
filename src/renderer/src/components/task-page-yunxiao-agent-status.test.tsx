@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   states: [] as AgentDotState[],
   workspaceStatus: 'completed'
 }))
-vi.mock('../../../cli/selectors', () => ({
+vi.mock('@/store/workspaces/selection/use-selected-worktree', () => ({
   useWorktreeById: () => ({
     id: 'fix-1',
     instanceId: 'instance-1',
@@ -20,8 +20,8 @@ vi.mock('../../../cli/selectors', () => ({
 vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: () => mocks.states
 }))
-vi.mock('@/components/sidebar/workspace-card/activity/worktree-card-agent-summary', () => ({
-  getAgentDotState: (state: AgentDotState) => state
+vi.mock('../../../shared/agent-row-dot-state', () => ({
+  agentRowDisplayDotState: (state: AgentDotState) => state
 }))
 vi.mock('@/components/task-page-yunxiao-work-item-detail', () => ({
   TaskPageYunxiaoWorkItemDetail: () => null

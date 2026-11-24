@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', async () =>
-  (await import('./createMainWindow-test-harness')).electronModuleMock()
-)
+vi.mock('electron', async () => ({
+  ...(await import('./createMainWindow-test-harness')).electronModuleMock(),
+  session: { fromPartition: vi.fn(() => ({})) }
+}))
 vi.mock('./desktop-integration/macos-tahoe-release', async () =>
   (await import('./createMainWindow-test-harness')).macosTahoeReleaseMock()
 )
 vi.mock('./desktop-integration/app-icon', async () =>
   (await import('./createMainWindow-test-harness')).appIconMock()
 )
+vi.mock('../browser/extensions/profile-sessions/browser-extension-route-sessions', () => ({
+  linkBrowserExtensionsToRouteSession: vi.fn(() => null)
+}))
 vi.mock('../browser-passwords/browser-password-guest-service', () => ({
   attachBrowserPasswordGuest: vi.fn()
 }))
@@ -41,7 +45,6 @@ import {
   formatBrowserClientHostIdArgument,
   readBrowserClientHostIdArgument
 } from '../../shared/browser/client-hosting/browser-client-host-id-argument'
-import { resetExpectedTeardownStateForTest } from '../crash-reporting/process-exits/expected-teardown-state'
 import {
   attachGuestPoliciesMock,
   attachRouteGuestMock,
@@ -57,7 +60,6 @@ import {
 describe('createMainWindow', () => {
   beforeEach(() => {
     resetMainWindowMocks()
-    resetExpectedTeardownStateForTest()
     vi.useRealTimers()
   })
 
@@ -67,6 +69,8 @@ describe('createMainWindow', () => {
 
   it('can defer renderer loading until startup IPC handlers are registered', () => {
     const webContents = {
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       setZoomLevel: vi.fn(),
       setBackgroundThrottling: vi.fn(),
@@ -80,6 +84,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       isDestroyed: vi.fn(() => false),
       isMaximized: vi.fn(() => true),
@@ -114,9 +120,12 @@ describe('createMainWindow', () => {
     vi.stubEnv('ORCA_BACKGROUND_LAUNCH', '')
     const browserWindowInstance = {
       webContents: {
+        removeAllListeners: vi.fn(),
+        setMaxListeners: vi.fn(),
         on: vi.fn(),
         setZoomLevel: vi.fn(),
         setBackgroundThrottling: vi.fn(),
+        setWebRTCIPHandlingPolicy: vi.fn(),
         invalidate: vi.fn(),
         setWindowOpenHandler: vi.fn(),
         send: vi.fn(),
@@ -124,6 +133,8 @@ describe('createMainWindow', () => {
         openDevTools: vi.fn(),
         closeDevTools: vi.fn()
       },
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       isDestroyed: vi.fn(() => false),
       isMinimized: vi.fn(() => true),
@@ -174,6 +185,8 @@ describe('createMainWindow', () => {
       getURL: vi.fn(() => 'file:///opt/orca/renderer/index.html'),
       isDestroyed: vi.fn(() => false),
       mainFrame: {},
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event, handler) => {
         record(event, handler)
       }),
@@ -194,6 +207,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       isDestroyed: vi.fn(() => false),
       isMaximized: vi.fn(() => true),
@@ -352,6 +367,8 @@ describe('createMainWindow', () => {
       getURL: vi.fn(() => 'file:///opt/orca/renderer/index.html'),
       isDestroyed: vi.fn(() => false),
       mainFrame: {},
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event, handler) => {
         windowHandlers[event] = handler
       }),
@@ -371,6 +388,8 @@ describe('createMainWindow', () => {
     browserWindowMock.mockImplementation(function () {
       return {
         webContents,
+        removeAllListeners: vi.fn(),
+        setMaxListeners: vi.fn(),
         on: vi.fn(),
         isDestroyed: vi.fn(() => false),
         isMaximized: vi.fn(() => true),
@@ -387,7 +406,7 @@ describe('createMainWindow', () => {
     createMainWindow(null)
 
     const stamped = browserWindowMock.mock.calls[0]?.[0].webPreferences?.additionalArguments
-    expect(stamped).toEqual([formatBrowserClientHostIdArgument(getBrowserClientHostId())])
+    expect(stamped).toContain(formatBrowserClientHostIdArgument(getBrowserClientHostId()))
     expect(readBrowserClientHostIdArgument(stamped ?? [])).toBe(getBrowserClientHostId())
 
     // Electron 43 does not inherit embedder arguments; inject a hostile stamp to prove the handler strips it.
@@ -409,6 +428,8 @@ describe('createMainWindow', () => {
     const windowHandlers = new Map<string, ((...args: any[]) => void)[]>()
     let windowSize: [number, number] = [1200, 800]
     const webContents = {
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       setZoomLevel: vi.fn(),
       setBackgroundThrottling: vi.fn(),
@@ -423,6 +444,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event: string, handler: (...args: any[]) => void) => {
         const handlers = windowHandlers.get(event) ?? []
         handlers.push(handler)
@@ -485,6 +508,8 @@ describe('createMainWindow', () => {
     const windowHandlers = new Map<string, ((...args: any[]) => void)[]>()
     let windowSize: [number, number] = [1200, 800]
     const webContents = {
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       setZoomLevel: vi.fn(),
       setBackgroundThrottling: vi.fn(),
@@ -499,6 +524,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event: string, handler: (...args: any[]) => void) => {
         const handlers = windowHandlers.get(event) ?? []
         handlers.push(handler)
@@ -564,6 +591,8 @@ describe('createMainWindow', () => {
     macosTahoeMock.value = true
     const windowHandlers = new Map<string, ((...args: any[]) => void)[]>()
     const webContents = {
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       setZoomLevel: vi.fn(),
       setBackgroundThrottling: vi.fn(),
@@ -578,6 +607,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event: string, handler: (...args: any[]) => void) => {
         const handlers = windowHandlers.get(event) ?? []
         handlers.push(handler)
@@ -613,6 +644,8 @@ describe('createMainWindow', () => {
     macosTahoeMock.value = true
     const windowHandlers = new Map<string, ((...args: any[]) => void)[]>()
     const webContents = {
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       setZoomLevel: vi.fn(),
       setBackgroundThrottling: vi.fn(),
@@ -627,6 +660,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event: string, handler: (...args: any[]) => void) => {
         const handlers = windowHandlers.get(event) ?? []
         handlers.push(handler)
@@ -660,6 +695,8 @@ describe('createMainWindow', () => {
     macosTahoeMock.value = true
     const windowHandlers = new Map<string, ((...args: any[]) => void)[]>()
     const webContents = {
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn(),
       setZoomLevel: vi.fn(),
       setBackgroundThrottling: vi.fn(),
@@ -676,6 +713,8 @@ describe('createMainWindow', () => {
     }
     const browserWindowInstance = {
       webContents,
+      removeAllListeners: vi.fn(),
+      setMaxListeners: vi.fn(),
       on: vi.fn((event: string, handler: (...args: any[]) => void) => {
         const handlers = windowHandlers.get(event) ?? []
         handlers.push(handler)

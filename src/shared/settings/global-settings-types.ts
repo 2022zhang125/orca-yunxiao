@@ -19,12 +19,10 @@ import type { AgentChatPermissionMode } from '../agent-launch/permissions/agent-
 import type { ComputerAwakeMode } from '../app-lifecycle/computer-awake-mode'
 import type { CommitMessageAiSettings } from '../source-control/ai/generation/commit-message-ai-types'
 import type { HostSettingOverrides } from '../execution-host/host-setting-overrides'
-import type {
-  ClaudeManagedAccount,
-  ClaudeManagedAccountRuntimeSelection,
-  CodexManagedAccount,
-  CodexManagedAccountRuntimeSelection
-} from '../agent-accounts/managed-account-types'
+import type { ClaudeManagedAccount } from '../agent-accounts/managed-account-types'
+import type { ClaudeManagedAccountRuntimeSelection } from '../agent-accounts/managed-account-types'
+import type { CodexManagedAccount } from '../agent-accounts/managed-account-types'
+import type { CodexManagedAccountRuntimeSelection } from '../agent-accounts/managed-account-types'
 import type { NotificationSettings } from '../notifications/notification-settings-types'
 import type { CtrlTabOrderMode } from '../workspace-layout/tab-groups/tab-types'
 import type { TerminalQuickCommand } from '../terminal/quick-commands/terminal-quick-command-types'
@@ -272,6 +270,12 @@ export type GlobalSettings = GlobalSettingsBase & {
    *  chats use the user's own signed-in agy or Orca's server, and chats already on agy run the
    *  user's own agy (same history) or, where there is none, refuse as agy not found. Absent means on. */
   antigravityManagedAgyEnabled?: boolean
+  /** Kill switch for Orca updating its installed Antigravity ACP server by itself when a newer Orca
+   *  pins a newer release. Off, the older server keeps running until Update in Settings, and an
+   *  automatic download in flight stops. Host-owned: each host (desktop, SSH, WSL) reads its own
+   *  value; there is no UI. Separate from antigravityManagedAgyEnabled: with that off, chats run on
+   *  this server. Absent means on. */
+  antigravityServerAutoUpdateEnabled?: boolean
   /** How chats on the Google account method sign in: agy's own login, or Orca's built-in sign-in
    *  on Google's ACP server. Absent or 'auto': the server where Orca's sign-in is already in use,
    *  else agy. */

@@ -4,10 +4,8 @@ import type { VoiceSettings } from '../speech/speech-types'
 import { DEFAULT_TERMINAL_FONT_WEIGHT_BOLD } from '../terminal/appearance/terminal-fonts'
 import { getDefaultTerminalQuickCommands } from '../terminal/quick-commands/terminal-quick-commands'
 import { TASK_PROVIDERS } from '../work-items/task-providers'
-import {
-  getDefaultCommitMessageAiSettings,
-  getDefaultSourceControlAiSettings
-} from '../source-control/ai/settings/source-control-ai-settings'
+import { getDefaultCommitMessageAiSettings } from '../source-control/ai/settings/source-control-ai-settings'
+import { getDefaultSourceControlAiSettings } from '../source-control/ai/settings/source-control-ai-settings'
 import { DEFAULT_APP_ICON_ID } from '../app-lifecycle/identity/app-icon'
 import { DEFAULT_OPEN_IN_APPLICATIONS } from '../editor/launch/open-in-applications'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
@@ -203,6 +201,7 @@ export function buildDefaultSettings(args: {
     floatingTerminalEnabled: true,
     browserClientHostedRemoteEnabled: true,
     antigravityManagedAgyEnabled: true,
+    antigravityServerAutoUpdateEnabled: true,
     floatingTerminalDefaultedForAllUsers: true,
     floatingTerminalCwd: '~',
     floatingTerminalTrustedCwds: [],
@@ -304,6 +303,7 @@ export function buildDefaultSettings(args: {
     experimentalActivityDefaultedOffForAllUsers: true,
     experimentalTerminalAttention: false,
     experimentalAgentHibernation: false,
+    experimentalSharedCodexServers: false,
     agentHibernationIdleMs: 30 * 60 * 1000,
     experimentalNewWorktreeCardStyle: true,
     experimentalEphemeralVms: false,

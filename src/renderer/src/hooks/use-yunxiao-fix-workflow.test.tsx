@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({ states: [] as AgentDotState[] }))
 vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: (_id: string, active: boolean) => (active ? mocks.states : [])
 }))
-vi.mock('@/components/sidebar/workspace-card/activity/worktree-card-agent-summary', () => ({
-  getAgentDotState: (state: AgentDotState) => state
+vi.mock('../../../shared/agent-row-dot-state', () => ({
+  agentRowDisplayDotState: (state: AgentDotState) => state
 }))
 
 async function settle() {
