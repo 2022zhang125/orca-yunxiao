@@ -172,7 +172,7 @@ export async function connect(
       return { ok: false, error: 'Could not read the 云效 user for this token.' }
     }
     const id = getAccountId(endpoint, organizationId, viewer.userId)
-    saveToken(id, accessToken)
+    await saveToken(id, accessToken)
     const file = getAccountFile()
     writeAccountFile({
       version: 1,

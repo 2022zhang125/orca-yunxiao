@@ -21,11 +21,9 @@ import { migratePortugueseUiLanguageOnLoad } from '../../../../shared/i18n/portu
 import { migrateAgentYoloDefaults } from '../../applying-settings/terminal-settings-migrations'
 import { hasTypedAgentPermission } from '../../../../shared/agent-launch/permissions/tui-agent-permission-choice'
 import { migrateAgentPermissionChoice } from '../../../../shared/agent-launch/permissions/tui-agent-permission-lift'
-import {
-  normalizeLoadedOnboardingState,
-  normalizeNotificationSettings,
-  persistedNotificationSettingsRepaired
-} from '../../applying-settings/onboarding-normalization'
+import { normalizeLoadedOnboardingState } from '../../applying-settings/onboarding-normalization'
+import { normalizeNotificationSettings } from '../../applying-settings/onboarding-normalization'
+import { persistedNotificationSettingsRepaired } from '../../applying-settings/onboarding-normalization'
 
 export type PreparedLoadedProfileSettings = {
   migratedPortugueseUiLanguage: Pick<
@@ -95,6 +93,10 @@ export function prepareLoadedProfileSettings(
   if (parsed.settings?.pluginSystemDefaultedOn !== true) {
     markNeedsSave()
   }
+  // normalizeLoadedGlobalSettings applies the usage-limit continue flip; this saves its stamp.
+  if (parsed.settings?.nativeChatAutoContinueAfterUsageLimitDefaultedOn !== true) {
+    markNeedsSave()
+  }
   const migratedNestedWorkerMaxDepth = migrateNestedWorkerMaxDepthDefault(parsed.settings)
   if (parsed.settings?.nestedWorkerMaxDepthDefaultedToFour !== true) {
     markNeedsSave()
@@ -124,9 +126,8 @@ export function prepareLoadedProfileSettings(
     visibleTaskProviders: parsed.settings?.visibleTaskProviders,
     defaultTaskSource: parsed.settings?.defaultTaskSource
   })
-  const visibleTaskProvidersDefaultedForJira =
-    parsed.settings?.visibleTaskProvidersDefaultedForJira === true
-  const jiraMigratedVisibleTaskProviders = visibleTaskProvidersDefaultedForJira
+  const jiraDefaulted = parsed.settings?.visibleTaskProvidersDefaultedForJira === true
+  const jiraMigratedVisibleTaskProviders = jiraDefaulted
     ? rawTaskProviderSettings.visibleTaskProviders
     : rawTaskProviderSettings.visibleTaskProviders.includes('jira')
       ? rawTaskProviderSettings.visibleTaskProviders
@@ -157,7 +158,7 @@ export function prepareLoadedProfileSettings(
   if (migratePrimarySelectionPlatformDefault || stampPrimarySelectionTerminalDefaults) {
     markNeedsSave()
   }
-  if (!visibleTaskProvidersDefaultedForJira || !yunxiaoDefaulted) {
+  if (!jiraDefaulted || !yunxiaoDefaulted) {
     markNeedsSave()
   }
   const claudeAgentTeamsDefaultDisabledMigrated =

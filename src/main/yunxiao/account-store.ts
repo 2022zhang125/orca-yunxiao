@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
   CredentialDecryptionError,
-  credentialFileHasContent,
   readStoredCredentialToken,
   writeEncryptedCredential
 } from '../credentials/integration-credential-file'
@@ -55,7 +54,15 @@ function emptyAccountFile(): YunxiaoAccountFile {
 }
 
 export function hasStoredToken(accountId: string): boolean {
-  return cachedTokens.has(accountId) || credentialFileHasContent(getTokenPath(accountId))
+  if (cachedTokens.has(accountId)) {
+    return true
+  }
+  // Account selection remains synchronous; only credential writes await the shared store.
+  try {
+    return statSync(getTokenPath(accountId)).size > 0
+  } catch {
+    return false
+  }
 }
 
 export function getCredentialError(accountId: string): string | undefined {
@@ -178,10 +185,10 @@ export function readToken(accountId: string): string | null {
   }
 }
 
-export function saveToken(accountId: string, accessToken: string): void {
+export async function saveToken(accountId: string, accessToken: string): Promise<void> {
   ensureDir(getOrcaDir())
   ensureDir(getTokenDir())
-  writeEncryptedCredential('Yunxiao', getTokenPath(accountId), accessToken)
+  await writeEncryptedCredential('Yunxiao', getTokenPath(accountId), accessToken)
   cachedTokens.set(accountId, accessToken)
   credentialErrors.delete(accountId)
 }

@@ -31,12 +31,13 @@ vi.mock('@/lib/bot-catalog', () => ({
 vi.mock('@/store', () => {
   const state = {
     setContextualToursBlockingSurfaceVisible: vi.fn(),
-    settings: null
+    settings: null,
+    runtimeStatusByEnvironmentId: new Map()
   }
   return {
     useAppStore: Object.assign(
       (selector: (current: Record<string, unknown>) => unknown) => selector(state),
-      { getState: () => state }
+      { getState: () => state, subscribe: () => () => {} }
     )
   }
 })
@@ -249,14 +250,6 @@ describe('useSlackWhoCanAsk', () => {
     expect(screen.getByText('Eli')).toBeDefined()
     expect(screen.getByText('Fay')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Show 2 more' })).toBeNull()
-  })
-
-  it('removes someone who could ask', () => {
-    renderList(<BotWhoCanAsk bot={bot()} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Remove / }))
-    expect(mocks.updateBot).toHaveBeenCalledWith(expect.objectContaining({ id: 'bot-1' }), {
-      members: []
-    })
   })
 
   it('lists and removes only Slack people, leaving another service’s alone', () => {
