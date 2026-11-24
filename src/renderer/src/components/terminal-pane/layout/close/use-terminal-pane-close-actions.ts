@@ -1,10 +1,11 @@
+import { captureTerminalPaneNoticeRetirement } from '../../mounting/terminal-pane-notice-retirement'
 import { useTerminalSelectionSearch } from '../../search/use-terminal-selection-search'
 import { useCallback, useEffect, useRef } from 'react'
 import { onActiveTerminalPaneCloseRequest } from './request-active-terminal-pane-close'
 import { useAppStore } from '../../../../store/index'
 import { retireUnboundRuntimeTerminalPane } from './retire-unbound-runtime-terminal-pane'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
-import { closeWebRuntimeTerminal } from '@/runtime/web-runtime-terminal-actions'
+import { closeWebRuntimeTerminal } from '@/runtime/hosted-terminals/actions/web-runtime-terminal-close'
 import { resolveLeafCloseCopyKind } from '../../../terminal/terminal-close-copy-kind'
 import { RUNNING_CLOSE_PROBE_TIMEOUT_MS } from '../../../terminal/running-terminal-close-guard'
 import { probePtyRunningWork } from '../../../terminal/pty-running-work-probe'
@@ -111,6 +112,19 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
         return
       }
       const leafId = manager.getLeafId(paneId)
+      const transport = paneTransportsRef.current.get(paneId)
+      const retireNotice = leafId
+        ? captureTerminalPaneNoticeRetirement({
+            tabId,
+            worktreeId,
+            leafId,
+            transport,
+            ptyId:
+              transport?.getPtyId() ??
+              useAppStore.getState().terminalLayoutsByTabId[tabId]?.ptyIdsByLeafId?.[leafId],
+            getTransports: () => paneTransportsRef.current
+          })
+        : undefined
       // Switch point: main closes the pane first; the window removes it when main's frame does.
       if (
         ORCA_LAYOUT_OWNER_IS_MAIN &&
@@ -118,6 +132,7 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
         sendUserPaneCloseToLayoutOwner(
           { worktreeId, tabId, leafId, paneId },
           {
+            onAcceptedClose: retireNotice,
             getManager: () => managerRef.current,
             closeTab: () => onCloseTab(reason),
             closePaneLocally: (id, committedLeafId) => closePaneLocally(id, committedLeafId, reason)
@@ -128,7 +143,7 @@ export function useTerminalPaneCloseActions(controller: TerminalPaneBindingContr
       }
       closePaneLocally(paneId, undefined, reason)
     },
-    [closePaneLocally, onCloseTab, tabId, worktreeId, managerRef]
+    [closePaneLocally, onCloseTab, tabId, worktreeId, managerRef, paneTransportsRef]
   )
   const getCloseDialogCopyKind = useCallback(
     (paneId: number) => resolveLeafCloseCopyKind(tabId, managerRef.current?.getLeafId(paneId)),

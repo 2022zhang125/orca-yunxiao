@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   states: [] as AgentDotState[],
   workspaceStatus: 'completed'
 }))
-vi.mock('@/store/selectors', () => ({
+vi.mock('../../../cli/selectors', () => ({
   useWorktreeById: () => ({
     id: 'fix-1',
     instanceId: 'instance-1',

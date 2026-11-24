@@ -9,7 +9,7 @@ import {
 import { TabDragPointerSensor } from '@/components/tab-group/tab-drag-pointer-sensor'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type { YunxiaoProject } from '../../../../../shared/yunxiao-types'
 import { getYunxiaoProjectKey } from './yunxiao-project-work-items'
 

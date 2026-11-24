@@ -33,7 +33,7 @@ function prepare(
   sharedDependencyDirectories: string[] = []
 ) {
   return prepareRuntimeLocalWorktreeSetup({
-    request: { repoSelector: 'repo-1', name: 'app', ...request },
+    request,
     repo: askRepo,
     worktreePath: '/worktrees/app',
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: settings are read only by the setup runner, which this in-process path never builds.

@@ -15,11 +15,11 @@ import type {
   YunxiaoWorkItemType,
   YunxiaoWorkItemUpdate
 } from '../../../shared/yunxiao-types'
-import { callRuntimeRpc } from './runtime-rpc-client'
-import type { TaskSourceContext } from '../../../shared/task-source-context'
+import { callRuntimeRpc } from './rpc/calls/runtime-rpc-call'
+import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import type { RuntimeClientTarget } from '../../../shared/runtime-client-target'
-import { defaultScopeSource, rowLessSourceTarget } from '../lib/default-creation-host'
-import { isRuntimeProviderSearchQueryWithinLimit } from './runtime-provider-search-bounds'
+import { defaultScopeSource, rowLessSourceTarget } from './hosts/selection/default-creation-host'
+import { isRuntimeProviderSearchQueryWithinLimit } from './issue-search/runtime-provider-search-bounds'
 
 export type RuntimeYunxiaoSettings =
   | Pick<GlobalSettings, 'activeRuntimeEnvironmentId'>

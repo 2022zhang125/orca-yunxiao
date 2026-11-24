@@ -11,7 +11,7 @@ import {
   yunxiaoStatus,
   yunxiaoTestConnection
 } from '@/runtime/runtime-yunxiao-client'
-import { getProviderRuntimeContextKey } from '@/lib/provider-runtime-context'
+import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { translate } from '@/i18n/i18n'
 import {
   beginYunxiaoMutation,

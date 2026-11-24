@@ -1,4 +1,4 @@
-import { isWindowVisible } from './window-visibility-interval'
+import { isWindowVisible } from './window-activity/window-visibility-interval'
 
 /**
  * An interval that keeps running while the window is hidden — for watches whose

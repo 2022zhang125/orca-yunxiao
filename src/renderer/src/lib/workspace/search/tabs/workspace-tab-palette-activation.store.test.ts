@@ -8,13 +8,15 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 vi.mock('../../activation/worktree-activation', () => ({
   activateAndRevealWorkspace: () => true
 }))
-vi.mock('@/runtime/runtime-rpc-client', () => ({ callRuntimeRpc: vi.fn(async () => undefined) }))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: vi.fn(async () => undefined)
+}))
 
 import { activateWorkspaceTabPaletteResult } from './workspace-tab-palette-activation'
 import {
   getClientHostedBrowserRowSelection,
   selectClientHostedBrowserRow
-} from '../../../pane-manager/client-hosted-browser-row-state'
+} from '../../../../runtime/browser/client-hosting/client-hosted-browser-row-state'
 
 const initialState = useAppStore.getInitialState()
 afterEach(() => useAppStore.setState(initialState, true))

@@ -1,4 +1,4 @@
-import { isWindowVisible } from './window-visibility-interval'
+import { isWindowVisible } from './window-activity/window-visibility-interval'
 
 /**
  * Whether the user is actually looking at Orca right now.

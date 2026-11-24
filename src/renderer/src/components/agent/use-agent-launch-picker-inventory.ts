@@ -1,19 +1,25 @@
-import { useAppStateView, useAppStateViewActive } from '@/store/app-state-view'
+import { useAppStateView, useAppStateViewActive } from '@/store/retained-views/app-state-view'
 import { hostWorktreeTarget } from '../../../../shared/worktree/host-qualified-identity'
 import { parseExecutionHostId } from '../../../../shared/execution-host'
+import { selectWorkspaceByHostTarget } from '@/store/workspaces/selection/workspace-host-target'
 import {
-  selectWorkspaceByHostTarget,
   selectWorktreesByRepo,
   selectFolderWorkspaces
-} from '@/store/workspace-record-selectors'
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { readHostAgentLaunchDefaults } from '../../runtime/agent-launch-settings/agent-launch-settings-transport'
 import type { NewTabAgentMenuModel } from '../tab-bar/use-new-tab-agent-menu-rows'
 import { buildAgentLaunchRouteInput } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import { workspaceKindForWorktreeId } from '../../../../shared/workspace-launch-kind'
-import { structuredAgentSessionTargetForHost } from '@/runtime/structured-agent-session-owner'
-import { callStructuredAgentSession } from '@/runtime/structured-agent-session-client'
-import { readHostStructuredAgentsForRuntime } from '@/runtime/host-structured-agents'
+import { workspaceKindForWorktreeId } from '../../../../shared/agent-launch/contracts/workspace-launch-kind'
+import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
+import { readHostStructuredAgentsForRuntime } from '@/runtime/native-chat/agent-catalogs/host-structured-agents'
+import type { RuntimeGitContext } from '@/runtime/source-control/git/runtime-git-client-context'
+import { resolveWorktreeModelDiscoveryRuntime } from '../native-chat/session/options/catalog/native-chat-session-option-discovery'
+import {
+  agentPickerListsCliModels,
+  readAgentPickerCliModelCatalog
+} from './agent-launch-picker-cli-model-catalog'
 import { getAgentSessionOptionLaunchCatalog } from '../../../../shared/agent-session/options/agent-session-option-catalog'
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
@@ -150,6 +156,19 @@ export function useAgentLaunchPickerInventorySource(
       ]),
     [context, worktreeId, selector, executionHostId, model, settings]
   )
+  // Without a concrete workspace, CLI discovery can only ask this machine, so other hosts keep the seed.
+  // SSH discovery has no route yet, so SSH workspaces keep it too.
+  const discoveryWorktreeId = draftTarget.worktreeId ?? null
+  const ownerRuntime =
+    discoveryWorktreeId || target?.kind === 'local'
+      ? resolveWorktreeModelDiscoveryRuntime(store.getState(), discoveryWorktreeId)
+      : null
+  const cliDiscoveryRuntime: RuntimeGitContext | null =
+    !ownerRuntime || ownerRuntime.connectionId
+      ? null
+      : discoveryWorktreeId
+        ? ownerRuntime
+        : { ...ownerRuntime, worktreePath: repo?.path ?? '' }
   const build = (defaults: AgentPickerDefaultSettings | null | undefined) =>
     model.state === 'settled'
       ? agentPickerEntriesFromRows(
@@ -160,7 +179,7 @@ export function useAgentLaunchPickerInventorySource(
           model.defaultTuiAgent
         ).map((entry) => ({
           ...entry,
-          ...(!target ||
+          ...((!target && !(cliDiscoveryRuntime && agentPickerListsCliModels(entry))) ||
           !entry.surfaces.length ||
           (registeredAgents &&
             !registeredAgents.some(({ agent }) => agent === entry.agent) &&
@@ -196,7 +215,7 @@ export function useAgentLaunchPickerInventorySource(
     [key, open, fallback]
   )
   useEffect(() => {
-    if (!viewActive || !open || !target || model.state !== 'settled') {
+    if (!viewActive || !open || (!target && !cliDiscoveryRuntime) || model.state !== 'settled') {
       return
     }
     const controller = new AbortController()
@@ -205,7 +224,7 @@ export function useAgentLaunchPickerInventorySource(
       fallback,
       {
         settings:
-          target.kind !== 'environment'
+          target?.kind !== 'environment'
             ? undefined
             : async () => {
                 const defaults = await readHostAgentLaunchDefaults(
@@ -228,18 +247,22 @@ export function useAgentLaunchPickerInventorySource(
                     }))
                   : undefined
               },
-        catalog: async (entry) =>
-          await callStructuredAgentSession<AgentSessionModelCatalogResult>(
-            target,
-            'agentSession.modelCatalog',
-            {
-              ...(selector ? { worktree: selector } : {}),
-              agent: entry.agent,
-              waitForListing: true
-            }
-          ),
+        catalog: async (entry, waitForListing) =>
+          cliDiscoveryRuntime && agentPickerListsCliModels(entry)
+            ? readAgentPickerCliModelCatalog(entry.agent, cliDiscoveryRuntime)
+            : target
+              ? callStructuredAgentSession<AgentSessionModelCatalogResult>(
+                  target,
+                  'agentSession.modelCatalog',
+                  {
+                    ...(selector ? { worktree: selector } : {}),
+                    agent: entry.agent,
+                    ...(waitForListing ? { waitForListing } : {})
+                  }
+                )
+              : undefined,
         support: async (entry) => {
-          if (!selector) {
+          if (!selector || !target) {
             return undefined
           }
           const support = await callStructuredAgentSession<{

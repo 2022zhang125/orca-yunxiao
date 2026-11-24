@@ -1,6 +1,6 @@
 import { getExecutionHostLabel } from '../../../shared/execution-host'
 import type { ExecutionHostScope } from '../../../shared/execution-host'
-import type { ExecutionHostHealth } from '../../../shared/execution-host-registry'
+import type { ExecutionHostHealth } from '../../../shared/execution-host/execution-host-health'
 import type { SshConnectionStatus } from '../../../shared/ssh-types'
 
 export type TaskSourceHostAvailability = {
@@ -68,6 +68,12 @@ function getAvailabilityStatusLabel(availability: TaskSourceHostAvailability): s
     case 'available':
     case undefined:
       return null
+    case 'provisioning':
+      return 'provisioning'
+    case 'suspended':
+      return 'suspended'
+    case 'waking':
+      return 'waking'
     case 'connecting':
       return 'connecting'
     case 'blocked':

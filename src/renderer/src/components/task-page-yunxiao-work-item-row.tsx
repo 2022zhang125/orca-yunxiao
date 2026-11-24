@@ -2,7 +2,7 @@ import React from 'react'
 import { Bug, Lightbulb, ListTodo, Milestone } from 'lucide-react'
 
 import { YunxiaoFixPhaseBadge } from '@/components/yunxiao-fix-phase-badge'
-import { useWorktreeById } from '@/store/selectors'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
 import { useYunxiaoFixWorkflow } from '@/hooks/use-yunxiao-fix-workflow'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
@@ -19,7 +19,7 @@ import {
   getYunxiaoStatusTone
 } from '@/components/task-page-yunxiao-status-tone'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type {
   YunxiaoLabel,
   YunxiaoWorkItem,

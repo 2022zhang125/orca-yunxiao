@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { getProviderRuntimeContextKey } from '@/lib/provider-runtime-context'
+import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { installBackgroundPollInterval } from '@/lib/background-poll-interval'
 import {
   createYunxiaoChangePoll,

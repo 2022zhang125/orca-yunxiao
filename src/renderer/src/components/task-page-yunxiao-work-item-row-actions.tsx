@@ -6,7 +6,7 @@ import { DetailIcon } from '@/components/icons/DetailIcon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { canFixYunxiaoWorkItem } from '@/components/task-page-yunxiao-status-tone'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type { YunxiaoWorkItem } from '../../../shared/yunxiao-types'
 
 export function YunxiaoWorkItemRowActions({

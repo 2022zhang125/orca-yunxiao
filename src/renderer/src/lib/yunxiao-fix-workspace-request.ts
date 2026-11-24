@@ -1,12 +1,12 @@
 import { buildAgentStartupPlan } from '../../../shared/agent-launch/startup/tui-agent-startup'
-import { CLIENT_PLATFORM } from '@/lib/new-workspace'
-import { getLocalRepoProjectExecutionRuntimeContext } from '@/lib/local-preflight-context'
+import { CLIENT_PLATFORM } from '@/lib/workspace/creation/new-workspace'
+import { getLocalRepoProjectExecutionRuntimeContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import {
   requireExecutionHostPlatform,
   resolveRepoExecutionHostPlatform
-} from '@/lib/execution-host-facts'
+} from '@/runtime/hosts/platform/execution-host-facts'
 import { buildDirectWorkItemStartupOpts } from '@/lib/workspace/creation/work-item/launch-work-item-direct-agent'
-import { tuiAgentToAgentKind } from '@/lib/telemetry'
+import { tuiAgentToAgentKind } from '../../../shared/agent-kind'
 import { repoIsRemote } from '../../../shared/agent-launch/startup/agent-launch-remote'
 import {
   resolveTuiAgentLaunchArgs,
@@ -20,7 +20,10 @@ import type { WorktreeCreationRequest } from '@/lib/workspace/creation/pending-w
 import type { Repo } from '../../../shared/repo-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { YunxiaoWorkItem } from '../../../shared/yunxiao-types'
-import type { TaskSourceContext, WorkspaceRunContext } from '../../../shared/task-source-context'
+import type {
+  TaskSourceContext,
+  WorkspaceRunContext
+} from '../../../shared/work-items/task-source-context'
 
 /** 云效 defect fixes always run the repo's bug workflow under Claude. */
 export const YUNXIAO_FIX_AGENT: TuiAgent = 'claude'

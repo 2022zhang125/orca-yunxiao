@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useWorktreeAgentRows } from '@/components/sidebar/workspace-card/activity/useWorktreeAgentRows'
-import { agentRowDisplayDotState as getAgentDotState } from '@/lib/agent-row-dot-state'
+import { agentRowDisplayDotState as getAgentDotState } from '@/lib/agent-status/presentation/agent-row-dot-state'
 import {
   fixNeedsAttention,
   summarizeFixPhase,

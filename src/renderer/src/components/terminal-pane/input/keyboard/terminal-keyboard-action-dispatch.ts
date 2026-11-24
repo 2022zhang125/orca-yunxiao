@@ -8,8 +8,8 @@ import {
   markTerminalFollowOutput,
   markTerminalPinnedViewport,
   syncTerminalScrollIntentFromViewport
-} from '@/lib/pane-manager/terminal-scroll-intent'
-import type { resolveTerminalKeyboardShortcutAction } from './terminal-keyboard-shortcut-matching'
+} from '@/lib/pane-manager/terminal-scroll/terminal-scroll-intent'
+import type { resolveTerminalShortcutAction as resolveTerminalKeyboardShortcutAction } from './terminal-shortcut-policy'
 import { equalizeTerminalPanes } from '../../layout/ownership/terminal-pane-layout-owner-commands'
 
 type TerminalShortcutAction = NonNullable<ReturnType<typeof resolveTerminalKeyboardShortcutAction>>

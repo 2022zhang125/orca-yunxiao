@@ -7,13 +7,13 @@ import type {
   YunxiaoWorkItem,
   YunxiaoWorkItemFilter
 } from '../../../../shared/yunxiao-types'
-import type { CacheEntry } from '../github/cache-model'
+import type { CacheEntry } from '../github/cache/cache-model'
 import {
   yunxiaoGetWorkItem,
   yunxiaoListWorkItems,
   yunxiaoSearchWorkItems
 } from '@/runtime/runtime-yunxiao-client'
-import { getTaskSourceCacheScope } from '../../../../shared/task-source-context'
+import { getTaskSourceCacheScope } from '../../../../shared/work-items/task-source-context'
 import { resetYunxiaoWorkItemChangeTracking } from '@/lib/yunxiao-work-item-change-toasts'
 import { createYunxiaoConnectionActions } from './yunxiao-connection-actions'
 import {

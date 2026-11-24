@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { YunxiaoConnectDialog } from '@/components/yunxiao-connect-dialog'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { useTaskPageYunxiao } from './use-task-page-yunxiao'
 import { YunxiaoProjectTabs } from './yunxiao-project-tabs'
 

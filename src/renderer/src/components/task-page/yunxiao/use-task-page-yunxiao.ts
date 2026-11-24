@@ -6,9 +6,12 @@ import type { YunxiaoDefectAttachment } from '@/components/task-page-yunxiao-def
 import { getTaskPageRepoSourceContext } from '@/components/task-page/task-page-source-context'
 import { useDeferredLoadingIndicator } from '@/hooks/use-deferred-loading-indicator'
 import { translate } from '@/i18n/i18n'
-import type { LinkedWorkItemSummary } from '@/lib/new-workspace'
-import { getLinkedWorkItemSuggestedName, getLinkedWorkItemWorkspaceName } from '@/lib/new-workspace'
-import { getProviderRuntimeContextKey } from '@/lib/provider-runtime-context'
+import type { LinkedWorkItemSummary } from '@/lib/workspace/creation/new-workspace'
+import {
+  getLinkedWorkItemSuggestedName,
+  getLinkedWorkItemWorkspaceName
+} from '../../../../../shared/workspace-name'
+import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { runBackgroundWorktreeCreation } from '@/lib/workspace/creation/worktree-creation-flow'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import {
@@ -22,7 +25,7 @@ import { isGitRepoKind } from '../../../../../shared/repo-kind'
 import {
   getTaskSourceRuntimeSettings,
   normalizeTaskSourceContext
-} from '../../../../../shared/task-source-context'
+} from '../../../../../shared/work-items/task-source-context'
 import type { YunxiaoWorkItem, YunxiaoWorkItemFile } from '../../../../../shared/yunxiao-types'
 import { useYunxiaoProjectWorkItems } from './use-yunxiao-project-work-items'
 

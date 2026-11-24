@@ -3,13 +3,13 @@ import type {
   YunxiaoAccountSelection,
   YunxiaoConnectionStatus
 } from '../../../../shared/yunxiao-types'
-import type { CacheEntry } from '../github/cache-model'
-import { getProviderRuntimeContextKey } from '@/lib/provider-runtime-context'
+import type { CacheEntry } from '../github/cache/cache-model'
+import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import {
   getTaskSourceCacheScope,
   getTaskSourceRuntimeSettings,
   type TaskSourceContext
-} from '../../../../shared/task-source-context'
+} from '../../../../shared/work-items/task-source-context'
 
 const CACHE_TTL = 60_000
 const MAX_CACHE_ENTRIES = 500

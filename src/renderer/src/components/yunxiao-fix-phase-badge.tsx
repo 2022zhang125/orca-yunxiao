@@ -1,7 +1,7 @@
 import { AlertCircle } from 'lucide-react'
 import { getWorkspaceStatusVisualMeta } from '@/components/sidebar/workspace-status/presentation/workspace-status'
 import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import type { YunxiaoFixPhase } from './task-page-yunxiao-fix-progress'
 
 export function getYunxiaoFixPhaseLabel(phase: YunxiaoFixPhase): string {

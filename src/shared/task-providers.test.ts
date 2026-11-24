@@ -3,7 +3,7 @@ import {
   filterAvailableTaskProviders,
   normalizeTaskProviderSettings,
   restoreAvailableDefaultTaskProvider
-} from './task-providers'
+} from './work-items/task-providers'
 
 describe('task providers', () => {
   it('restores a valid saved default when provider settings drifted', () => {
