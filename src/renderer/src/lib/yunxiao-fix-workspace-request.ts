@@ -109,9 +109,9 @@ export function buildYunxiaoFixWorkspaceRequest(args: {
     prompt,
     cmdOverrides: store.settings?.agentCmdOverrides ?? {},
     agentArgs: withClaudeSkipPermissions(
-      resolveTuiAgentLaunchArgs(YUNXIAO_FIX_AGENT, store.settings?.agentDefaultArgs)
+      resolveTuiAgentLaunchArgs(YUNXIAO_FIX_AGENT, store.settings)
     ),
-    agentEnv: resolveTuiAgentLaunchEnv(YUNXIAO_FIX_AGENT, store.settings?.agentDefaultEnv),
+    agentEnv: resolveTuiAgentLaunchEnv(YUNXIAO_FIX_AGENT, store.settings),
     platform,
     shell: resolveLocalWindowsAgentStartupShell({
       platform,

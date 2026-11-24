@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { TASK_SEARCH_DEBOUNCE_MS } from '@/components/task-page-source-context'
+import { TASK_SEARCH_DEBOUNCE_MS } from '@/components/task-page/task-page-source-context'
 import { yunxiaoListProjects, yunxiaoListWorkItems } from '@/runtime/runtime-yunxiao-client'
 import type { YunxiaoProject, YunxiaoWorkItem } from '../../../../../shared/yunxiao-types'
 import { useYunxiaoProjectWorkItems } from './use-yunxiao-project-work-items'

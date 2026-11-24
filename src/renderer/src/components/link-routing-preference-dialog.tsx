@@ -18,7 +18,7 @@ import {
   LinkRoutingPreferenceDialogContext,
   type LinkRoutingPreferenceDialogContextValue,
   type LinkRoutingPreferenceDialogOptions
-} from '@/components/link-routing-preference-dialog-context'
+} from './link-routing-preference-dialog-context'
 
 type LinkRoutingPreferenceDialogRequest = {
   id: number
@@ -241,7 +241,3 @@ export function LinkRoutingPreferenceDialogProvider({
     </LinkRoutingPreferenceDialogContext.Provider>
   )
 }
-
-// The hook deliberately does not live here, and is not re-exported either:
-// consumers import it from the context module so that editing this dialog's
-// markup cannot invalidate them. See link-routing-preference-dialog-context.ts.

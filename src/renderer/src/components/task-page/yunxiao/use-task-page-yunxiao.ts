@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 
 import { useYunxiaoFixWorktrees } from '@/hooks/use-yunxiao-fix-worktrees'
 import type { YunxiaoDefectAttachment } from '@/components/task-page-yunxiao-defect-report'
-import { getTaskPageRepoSourceContext } from '@/components/task-page-source-context'
+import { getTaskPageRepoSourceContext } from '@/components/task-page/task-page-source-context'
 import { useDeferredLoadingIndicator } from '@/hooks/use-deferred-loading-indicator'
 import { translate } from '@/i18n/i18n'
 import type { LinkedWorkItemSummary } from '@/lib/new-workspace'

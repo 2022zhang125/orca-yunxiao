@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { TASK_SEARCH_DEBOUNCE_MS } from '@/components/task-page-source-context'
+import { TASK_SEARCH_DEBOUNCE_MS } from '@/components/task-page/task-page-source-context'
 import { translate } from '@/i18n/i18n'
 import { yunxiaoListProjects, yunxiaoListWorkItems } from '@/runtime/runtime-yunxiao-client'
 import type { TaskSourceContext } from '../../../../../shared/task-source-context'

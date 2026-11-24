@@ -42,7 +42,6 @@ function createMockSubprocess(
       onExitCb = cb
     },
     dispose: vi.fn(),
-    // Test helpers
     get _onDataCb() {
       return onDataCb
     },
@@ -72,8 +71,7 @@ describe('TerminalHost', () => {
   let platformDescriptor: PropertyDescriptor | undefined
 
   beforeEach(() => {
-    // Pin POSIX so plain-shell teardown is deterministic across host OSes (matches linux CI);
-    // the Windows taskkill /T /F tree-kill path is covered in terminal-session-teardown.test.ts.
+    // Pin POSIX for deterministic teardown; Windows tree termination has separate coverage.
     platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform')
     Object.defineProperty(process, 'platform', { configurable: true, value: 'linux' })
     killWithDescendantSweepMock.mockReset()
@@ -129,7 +127,6 @@ describe('TerminalHost', () => {
       })
 
       expect(result.isNew).toBe(false)
-      // Should not spawn a second subprocess
       expect(spawnFn).toHaveBeenCalledOnce()
     })
 
@@ -185,10 +182,7 @@ describe('TerminalHost', () => {
 
       expect(lastSubprocess.write).not.toHaveBeenCalled()
 
-      // Why: the marker alone no longer flushes — the kernel can still have
-      // ECHO enabled when it arrives. The flush waits for the prompt draw
-      // plus a short delay so readline has switched the PTY into raw mode
-      // first. Otherwise the command would be visibly double-echoed.
+      // Delay post-marker input until prompt output and raw-mode setup prevent cooked echo.
       lastSubprocess._onDataCb?.('\x1b]777;orca-shell-ready\x07')
       expect(lastSubprocess.write).not.toHaveBeenCalled()
 
@@ -392,7 +386,14 @@ describe('TerminalHost', () => {
   })
 
   describe('kill', () => {
+    function sweepThenSignalRoot(): void {
+      killWithDescendantSweepMock.mockImplementation(async (_pid: number, killRoot: () => void) => {
+        killRoot()
+      })
+    }
+
     it('kills the session and tombstones it', async () => {
+      sweepThenSignalRoot()
       await host.createOrAttach({
         sessionId: 'session-1',
         cols: 80,
@@ -400,12 +401,13 @@ describe('TerminalHost', () => {
         streamClient: { onData: vi.fn(), onExit: vi.fn() }
       })
 
-      host.kill('session-1')
+      await host.kill('session-1')
       expect(lastSubprocess.kill).toHaveBeenCalled()
       expect(host.isKilled('session-1')).toBe(true)
     })
 
-    it('does not tombstone a session when graceful kill admission fails', async () => {
+    it('keeps a session attachable when its graceful kill signal is rejected', async () => {
+      sweepThenSignalRoot()
       await host.createOrAttach({
         sessionId: 'session-1',
         cols: 80,
@@ -416,8 +418,7 @@ describe('TerminalHost', () => {
         throw new Error('signal rejected')
       })
 
-      expect(() => host.kill('session-1')).toThrow('signal rejected')
-      expect(host.isKilled('session-1')).toBe(false)
+      await expect(host.kill('session-1')).rejects.toThrow('signal rejected')
       await expect(
         host.createOrAttach({
           sessionId: 'session-1',
@@ -428,10 +429,8 @@ describe('TerminalHost', () => {
       ).resolves.toMatchObject({ isNew: false })
     })
 
-    // Plain-shell immediate force-kill (POSIX no-sweep + Windows taskkill tree) is covered in
-    // terminal-host-session-reaping-leak.test.ts and terminal-session-teardown.test.ts.
-
     it('escalates an already-graceful termination and joins its physical exit', async () => {
+      sweepThenSignalRoot()
       await host.createOrAttach({
         sessionId: 'session-1',
         cols: 80,
@@ -477,8 +476,7 @@ describe('TerminalHost', () => {
         expect(lastSubprocess.forceKill).toHaveBeenCalledTimes(1)
         expect(lastSubprocess.dispose).not.toHaveBeenCalled()
         expect(host.listSessions()).toHaveLength(1)
-        // An unkillable child never releases the id: the create waits out its own budget and
-        // then reports absence rather than publishing a session teardown still owns.
+        // An unkillable child keeps its ID reserved across recreation attempts.
         const recreate = host.createOrAttach({
           sessionId: 'session-1',
           cols: 80,
@@ -512,8 +510,7 @@ describe('TerminalHost', () => {
 
       const killing = host.kill('agent-1', { immediate: true })
 
-      // Why order matters: force-killing first would let orphans reparent to
-      // pid 1 and escape the sweep's ppid walk entirely.
+      // Capture descendants before root exit can reparent them beyond the ppid walk.
       expect(killWithDescendantSweepMock).toHaveBeenCalledWith(
         99999,
         expect.any(Function),
@@ -569,8 +566,7 @@ describe('TerminalHost', () => {
       await Promise.resolve()
       await Promise.resolve()
 
-      // Why it must not resolve yet: capture still owns the process, so publishing here would
-      // hand the caller a session teardown is about to kill.
+      // Publishing before capture ends would attach to a session teardown still owns.
       expect(respawned).toBe(false)
       expect(spawnFn).toHaveBeenCalledTimes(1)
       expect(retiredSubprocess.forceKill).not.toHaveBeenCalled()
@@ -597,8 +593,7 @@ describe('TerminalHost', () => {
       })
 
       const first = host.kill('agent-duplicate-kill', { immediate: true })
-      // The root can exit while the descendant scan is pending. Duplicate RPCs
-      // still own the original completion even after the session was reaped.
+      // Duplicate kills must join the original completion even if exit reaps the root during capture.
       lastSubprocess._onExitCb?.(0)
       const second = host.kill('agent-duplicate-kill', { immediate: true })
 
@@ -647,7 +642,6 @@ describe('TerminalHost', () => {
       await Promise.resolve()
       await Promise.resolve()
 
-      // The root is already reaped, but the scan still holds the id.
       expect(respawned).toBe(false)
       expect(spawnFn).toHaveBeenCalledTimes(1)
 
@@ -790,9 +784,31 @@ describe('TerminalHost', () => {
 
       host.detach('session-1', result.attachToken)
 
-      // Data after detach should not be received
       lastSubprocess._onDataCb?.('after detach')
       expect(onData).not.toHaveBeenCalled()
     })
+  })
+
+  // The activation gate claims sleeping records by this key, so reattaching must not rewrite it.
+  it('lists the pane key a session was spawned for, not the pane that reattaches it', async () => {
+    const spawn = (paneKey: string) =>
+      host.createOrAttach({
+        sessionId: 'session-1',
+        cols: 80,
+        rows: 24,
+        env: { ORCA_PANE_KEY: paneKey },
+        streamClient: { onData: vi.fn(), onExit: vi.fn() }
+      })
+    const launchedFor = 'client-tab:11111111-1111-4111-8111-111111111111'
+    const respawnedFor = 'desktop-tab:22222222-2222-4222-8222-222222222222'
+
+    await spawn(launchedFor)
+    await spawn(respawnedFor)
+    expect(host.listSessions().map((session) => session.paneKey)).toEqual([launchedFor])
+
+    lastSubprocess._onExitCb?.(0)
+    await vi.waitFor(() => expect(host.listSessions()).toHaveLength(0))
+    await spawn(respawnedFor)
+    expect(host.listSessions().map((session) => session.paneKey)).toEqual([respawnedFor])
   })
 })

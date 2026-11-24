@@ -2,7 +2,7 @@ import { Loader2, RefreshCw, Search, X } from 'lucide-react'
 
 import { YunxiaoIcon } from '@/components/icons/YunxiaoIcon'
 import { TaskPageYunxiaoWorkItemList } from '@/components/task-page-yunxiao-work-item-list'
-import { formatRelativeTime } from '@/components/task-page-source-context'
+import { formatRelativeTime } from '@/components/task-page/task-page-source-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
