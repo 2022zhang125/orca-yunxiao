@@ -10,7 +10,7 @@ import type { LinkedWorkItemSummary } from '@/lib/workspace/creation/new-workspa
 import {
   getLinkedWorkItemSuggestedName,
   getLinkedWorkItemWorkspaceName
-} from '../../../../../shared/workspace-name'
+} from '../../../../../shared/workspace/naming/workspace-name'
 import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { runBackgroundWorktreeCreation } from '@/lib/workspace/creation/worktree-creation-flow'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
@@ -21,7 +21,7 @@ import {
 import { yunxiaoGetWorkItemFile } from '@/runtime/runtime-yunxiao-client'
 import { useAppStore } from '@/store'
 import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host'
-import { isGitRepoKind } from '../../../../../shared/repo-kind'
+import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import {
   getTaskSourceRuntimeSettings,
   normalizeTaskSourceContext

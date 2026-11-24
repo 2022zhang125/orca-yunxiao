@@ -14,15 +14,15 @@ import {
   normalizeExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host'
-import { getProjectGroupSubtreeIds } from '../../../../shared/project-groups'
-import { isGitRepoKind } from '../../../../shared/repo-kind'
+import { getProjectGroupSubtreeIds } from '../../../../shared/project/groups/project-groups'
+import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
-import type { GitHubWorkItem } from '../../../../shared/github/work-item-types'
+import type { GitHubWorkItem } from '../../../../shared/github/work-items/work-item-types'
 import type { GitLabWorkItem } from '../../../../shared/gitlab-types'
 import type { LinearIssue } from '../../../../shared/linear/issue-types'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
-import type { SmartWorkspaceNameSelection } from '@/components/new-workspace/smart-workspace-name-field-model'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import type { SmartWorkspaceNameSelection } from '@/components/new-workspace/name-field/smart-workspace-name-field-model'
 import { translate } from '@/i18n/i18n'
 
 const EMPTY_REPOS: Repo[] = []

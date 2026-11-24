@@ -17,7 +17,7 @@ import type {
 } from '../../../shared/yunxiao-types'
 import { callRuntimeRpc } from './rpc/calls/runtime-rpc-call'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
-import type { RuntimeClientTarget } from '../../../shared/runtime-client-target'
+import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { defaultScopeSource, rowLessSourceTarget } from './hosts/selection/default-creation-host'
 import { isRuntimeProviderSearchQueryWithinLimit } from './issue-search/runtime-provider-search-bounds'
 

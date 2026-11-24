@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('electron', async () =>
   (await import('./createMainWindow-test-harness')).electronModuleMock()
 )
-vi.mock('./macos-tahoe-release', async () =>
+vi.mock('./desktop-integration/macos-tahoe-release', async () =>
   (await import('./createMainWindow-test-harness')).macosTahoeReleaseMock()
 )
 vi.mock('./desktop-integration/app-icon', async () =>
@@ -41,7 +41,7 @@ import {
   formatBrowserClientHostIdArgument,
   readBrowserClientHostIdArgument
 } from '../../shared/browser/client-hosting/browser-client-host-id-argument'
-import { resetExpectedTeardownStateForTest } from '../crash-reporting/expected-teardown-state'
+import { resetExpectedTeardownStateForTest } from '../crash-reporting/process-exits/expected-teardown-state'
 import {
   attachGuestPoliciesMock,
   attachRouteGuestMock,

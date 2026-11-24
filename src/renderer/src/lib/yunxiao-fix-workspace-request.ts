@@ -6,18 +6,18 @@ import {
   resolveRepoExecutionHostPlatform
 } from '@/runtime/hosts/platform/execution-host-facts'
 import { buildDirectWorkItemStartupOpts } from '@/lib/workspace/creation/work-item/launch-work-item-direct-agent'
-import { tuiAgentToAgentKind } from '../../../shared/agent-kind'
+import { tuiAgentToAgentKind } from '../../../shared/agent-status/identity/agent-kind'
 import { repoIsRemote } from '../../../shared/agent-launch/startup/agent-launch-remote'
 import {
   resolveTuiAgentLaunchArgs,
   resolveTuiAgentLaunchEnv
 } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { getRepoExecutionHostId, parseExecutionHostId } from '../../../shared/execution-host'
-import { projectHostSetupProjectionFromRepos } from '../../../shared/project-host-setup-projection'
-import { resolveLocalWindowsAgentStartupShell } from '../../../shared/windows-terminal-shell'
+import { projectHostSetupProjectionFromRepos } from '../../../shared/project/host-setup/project-host-setup-projection'
+import { resolveLocalWindowsAgentStartupShell } from '../../../shared/shell/launch/windows-terminal-shell'
 import type { useAppStore } from '@/store'
 import type { WorktreeCreationRequest } from '@/lib/workspace/creation/pending-worktree-creation'
-import type { Repo } from '../../../shared/repo-types'
+import type { Repo } from '../../../shared/repository/repo-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { YunxiaoWorkItem } from '../../../shared/yunxiao-types'
 import type {

@@ -1,5 +1,6 @@
+import type * as HookConfig from '../workspace-hooks/effective-hook-config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Repo } from '../../shared/repo-types'
+import type { Repo } from '../../shared/repository/repo-types'
 import { getDefaultRepoHookSettings } from '../../shared/constants'
 
 const mocks = vi.hoisted(() => ({
@@ -8,9 +9,13 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../workspace-hooks/hooks', () => ({
-  getEffectiveHooks: mocks.effectiveHooks,
   loadHooks: () => null,
   runHook: mocks.runHook
+}))
+
+vi.mock('../workspace-hooks/effective-hook-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof HookConfig>()),
+  getEffectiveHooksFromConfig: mocks.effectiveHooks
 }))
 
 import { prepareRuntimeLocalWorktreeSetup } from './workspaces/creation/runtime-local-worktree-setup'

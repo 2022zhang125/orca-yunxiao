@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { WorktreeCreate } from '../../../../../shared/rpc-contract/worktree-create-params'
-import { WorktreeSet } from '../../../../../shared/rpc-contract/worktree-params'
+import { WorktreeCreate } from '../../../../../shared/rpc-contract/workspaces/worktree-create-params'
+import { WorktreeSet } from '../../../../../shared/rpc-contract/workspaces/worktree-params'
 
 describe('worktree RPC schemas', () => {
   it('preserves Yunxiao links and dependency sharing through the shared create contract', () => {

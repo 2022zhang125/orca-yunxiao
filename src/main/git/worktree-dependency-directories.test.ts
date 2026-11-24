@@ -8,7 +8,7 @@ const { checkIgnoredPathsMock } = vi.hoisted(() => ({
   checkIgnoredPathsMock: vi.fn<(repoPath: string, paths: string[]) => Promise<string[]>>()
 }))
 
-vi.mock('./source-control/check-ignored-paths', () => ({
+vi.mock('./source-control/ignores/check-ignored-paths', () => ({
   checkIgnoredPaths: checkIgnoredPathsMock
 }))
 

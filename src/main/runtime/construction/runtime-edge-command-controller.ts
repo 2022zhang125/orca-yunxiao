@@ -6,7 +6,7 @@ import { RuntimeEmulatorCommands } from '../emulator/runtime-emulator-commands'
 import { RuntimeBrowserScreencastController } from '../browser/screencast/runtime-browser-screencast-controller'
 import { createRuntimeBrowserCommands } from '../browser/installation/runtime-browser-commands-factory'
 import { RuntimeJiraCommands } from '../integrations/jira/runtime-jira-commands'
-import type { RpcBinarySender } from '../rpc/rpc-binary-sender'
+import type { RpcBinarySender } from '../rpc/transports/rpc-binary-sender'
 import { RuntimeYunxiaoCommands } from '../runtime-yunxiao-commands'
 
 type PublicMethods<T> = Pick<T, keyof T>

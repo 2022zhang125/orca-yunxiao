@@ -1,6 +1,6 @@
 export { createTestStore, seedStore } from '../testing/app-store-test-fixture'
 export { makeWorktree } from './worktrees/worktree.test-fixture'
 export { TEST_REPO } from '../repos/repo.test-fixture'
-export { makeTab, makeLayout } from '../terminals/terminal-tab.test-fixture'
+export { makeTab, makeLayout } from '../terminals/testing/terminal-tab.test-fixture'
 export { makeOpenFile } from './editor/types/open-file.test-fixture'
 export { makeUnifiedTab, makeTabGroup } from './tabs/tab-group.test-fixture'
