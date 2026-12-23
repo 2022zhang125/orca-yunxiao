@@ -4519,7 +4519,8 @@
         "creatingWorktree": "Creating worktree…",
         "fetchingBaseBranch": "Fetching base branch…",
         "checkingVmEnvironment": "Checking VM environment…",
-        "vmChecksFailed": "Environment checks failed"
+        "vmChecksFailed": "Environment checks failed",
+        "waitingToStart": "Waiting to start…"
       },
       "duplicatePairedServers": {
         "ambiguousSameServer": "{{value0}} and {{value1}} are the same server paired twice. Remove one in Settings > Remote Orca Servers."
@@ -6103,7 +6104,6 @@
         "yunxiao_open_aria": "Open {{value0}} in 云效",
         "yunxiao_open_tooltip": "Open in 云效",
         "yunxiao_sprint_label": "Sprint",
-        "yunxiao_open_detail_aria": "Open {{value0}}",
         "yunxiao_fix_tooltip": "One-click fix",
         "yunxiao_fix_agent_missing": "Claude is not available on this host, so the fix cannot start automatically.",
         "yunxiao_detail_expand": "Show details",
@@ -6121,7 +6121,6 @@
         "yunxiao_detail_account": "Account",
         "yunxiao_detail_scope": "Impact",
         "yunxiao_detail_api": "Endpoint",
-        "yunxiao_detail_attachment": "Attachment {{value0}}",
         "yunxiao_attachment_loading": "Opening attachment…",
         "yunxiao_attachment_failed": "This attachment could not be opened. It may have been removed, or the 云效 account may not have access to it.",
         "yunxiao_attachment_no_preview": "No preview for .{{value0}} files.",
@@ -6140,9 +6139,7 @@
         "yunxiao_toast_item_updated": "{{value0}} updated ({{value1}})",
         "yunxiao_toast_item_unassigned": "{{value0}} is no longer assigned to you",
         "yunxiao_toast_bulk_changes": "{{value0}} 云效 work items changed",
-        "yunxiao_toast_fix_working": "{{value0}} agent is running again",
-        "yunxiao_toast_fix_attention": "{{value0}} fix needs your input",
-        "yunxiao_toast_fix_done": "{{value0}} fix finished — review and merge the workspace"
+        "yunxiao_toast_fix_working": "{{value0}} agent is running again"
       },
       "Terminal": {
         "73768427cf": "Close",

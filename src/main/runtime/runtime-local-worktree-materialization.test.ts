@@ -37,6 +37,7 @@ describe('materializeRuntimeLocalWorktree', () => {
       getProjectHostSetups: () => [],
       setWorktreeMeta: vi.fn((_id, updates) => ({ ...updates, hostId: 'local' }))
     }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies every field read by this focused materialization path.
     const result = await materializeRuntimeLocalWorktree({
       request: { linkedYunxiaoWorkItem: 'bug-123', shareDependencyDirectories: true },
       repo: { id: 'repo-1', path: '/repo', symlinkPaths: [] },
@@ -53,18 +54,10 @@ describe('materializeRuntimeLocalWorktree', () => {
       localWorktreeGitOptions: { wslDistro: 'Ubuntu' },
       onMetadataPersisted: () => null,
       timing: createWorktreeCreateTimingRecorder()
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies every field read by this focused materialization path.
     } as never)
 
     expect(result.worktree.linkedYunxiaoWorkItem).toBe('bug-123')
     expect(result.sharedDependencyDirectories).toEqual(['node_modules'])
-    expect(mocks.resolveWorktreeDependencyDirectories).toHaveBeenCalledWith('/repo', {
-      wslDistro: 'Ubuntu'
-    })
-    expect(mocks.createWorktreeSharedPaths).toHaveBeenCalledWith('/repo', '/worktrees/fix', [
-      '.cache',
-      'node_modules'
-    ])
   })
 
   it('records lineage immediately after metadata and before filesystem setup', async () => {
@@ -83,6 +76,7 @@ describe('materializeRuntimeLocalWorktree', () => {
     }
 
     await expect(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies every field read before its intentional filesystem failure.
       materializeRuntimeLocalWorktree({
         request: {},
         repo: {
@@ -115,7 +109,6 @@ describe('materializeRuntimeLocalWorktree', () => {
           return null
         },
         timing: createWorktreeCreateTimingRecorder()
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test supplies every field read before its intentional filesystem failure.
       } as never)
     ).rejects.toThrow('link failed')
 

@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { create } from 'zustand'
-import type { AppState } from '../types'
+import { createTestStore } from '../testing/app-store-test-fixture'
 import type { YunxiaoWorkItem } from '../../../../shared/yunxiao-types'
-import { createYunxiaoSlice } from './yunxiao'
 
 const yunxiaoListWorkItems = vi.fn()
 
@@ -16,16 +14,6 @@ vi.mock('@/runtime/runtime-yunxiao-client', () => ({
   yunxiaoStatus: vi.fn(),
   yunxiaoTestConnection: vi.fn()
 }))
-
-function createTestStore() {
-  return create<AppState>()(
-    (...a) =>
-      ({
-        settings: null,
-        ...createYunxiaoSlice(...a)
-      }) as AppState
-  )
-}
 
 function workItem(id: string): YunxiaoWorkItem {
   return {

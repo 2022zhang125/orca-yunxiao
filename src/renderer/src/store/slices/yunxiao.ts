@@ -67,6 +67,7 @@ function reusableInflight<T>(
 }
 
 export type YunxiaoSlice = {
+  yunxiaoEnvironmentId: string | null
   yunxiaoStatus: YunxiaoConnectionStatus
   yunxiaoStatusChecked: boolean
   yunxiaoStatusContextKey: string | null
@@ -74,7 +75,7 @@ export type YunxiaoSlice = {
   yunxiaoSearchCache: Record<string, CacheEntry<YunxiaoWorkItem[]>>
   yunxiaoListRefreshNonce: number
 
-  checkYunxiaoConnection: () => Promise<void>
+  checkYunxiaoConnection: (environmentId?: string | null) => Promise<void>
   connectYunxiao: (args: {
     organizationId: string
     accessToken: string
@@ -110,6 +111,7 @@ export type YunxiaoSlice = {
 }
 
 export const createYunxiaoSlice: StateCreator<AppState, [], [], YunxiaoSlice> = (set, get) => ({
+  yunxiaoEnvironmentId: null,
   yunxiaoStatus: { connected: false, viewer: null },
   yunxiaoStatusChecked: false,
   yunxiaoStatusContextKey: null,
@@ -120,7 +122,7 @@ export const createYunxiaoSlice: StateCreator<AppState, [], [], YunxiaoSlice> = 
   ...createYunxiaoConnectionActions({ set, get, clearInflight: clearYunxiaoInflight }),
 
   fetchYunxiaoWorkItem: async (workItemId, accountId, options) => {
-    const scope = getYunxiaoReadScope(get().settings, options?.sourceContext)
+    const scope = getYunxiaoReadScope(get().yunxiaoEnvironmentId, options?.sourceContext)
     const { contextKey } = scope
     const cacheKey = scopedYunxiaoCacheKey(scope, `${accountId ?? 'selected'}::${workItemId}`)
     const cached = get().yunxiaoWorkItemCache[cacheKey]
@@ -134,8 +136,13 @@ export const createYunxiaoSlice: StateCreator<AppState, [], [], YunxiaoSlice> = 
     let entry: InflightYunxiaoReadRequest<YunxiaoWorkItem | null>
     const requestGeneration = currentYunxiaoMutationGeneration()
     const canWrite = (): boolean =>
-      canWriteYunxiaoReadResult(contextKey, requestGeneration, get().settings, scope.explicitSource)
-    const promise = yunxiaoGetWorkItem(scope.settings, workItemId, accountId)
+      canWriteYunxiaoReadResult(
+        contextKey,
+        requestGeneration,
+        get().yunxiaoEnvironmentId,
+        scope.explicitSource
+      )
+    const promise = yunxiaoGetWorkItem(scope.target, workItemId, accountId)
       .then((workItem) => {
         if (inflightWorkItemRequests.get(cacheKey) === entry && canWrite()) {
           set((s) => ({
@@ -174,7 +181,7 @@ export const createYunxiaoSlice: StateCreator<AppState, [], [], YunxiaoSlice> = 
       options,
       cacheSuffix: `search::${query}::${limit}`,
       operation: 'searchYunxiaoWorkItems',
-      run: (scope, accountId) => yunxiaoSearchWorkItems(scope.settings, query, limit, accountId)
+      run: (scope, accountId) => yunxiaoSearchWorkItems(scope.target, query, limit, accountId)
     }),
 
   listYunxiaoWorkItems: async (filter = 'assigned', limit = 30, options) =>
@@ -185,7 +192,7 @@ export const createYunxiaoSlice: StateCreator<AppState, [], [], YunxiaoSlice> = 
       cacheSuffix: `list::${filter}::${limit}`,
       operation: 'listYunxiaoWorkItems',
       announce: { filter, limit },
-      run: (scope, accountId) => yunxiaoListWorkItems(scope.settings, filter, limit, accountId)
+      run: (scope, accountId) => yunxiaoListWorkItems(scope.target, filter, limit, accountId)
     }),
 
   // Why: list reads are cached for a minute, so an explicit Refresh has to drop

@@ -17,7 +17,7 @@ vi.mock('../pty/process-retirement/pty-descendant-termination', () => ({
 
 function createMockSubprocess(
   options: { startupCommandDeliveredInShellArgs?: boolean; shellPath?: string } = {}
-): SubprocessHandle {
+) {
   let onDataCb: ((data: string) => void) | null = null
   let onExitCb: ((code: number) => void) | null = null
   return {
@@ -48,7 +48,10 @@ function createMockSubprocess(
     get _onExitCb() {
       return onExitCb
     }
-  } as SubprocessHandle & { _onDataCb: typeof onDataCb; _onExitCb: typeof onExitCb }
+  } satisfies SubprocessHandle & {
+    _onDataCb: ((data: string) => void) | null
+    _onExitCb: ((code: number) => void) | null
+  }
 }
 
 type MockSpawnFn = (opts: {
@@ -64,10 +67,7 @@ type MockSpawnFn = (opts: {
 describe('TerminalHost', () => {
   let host: TerminalHost
   let spawnFn: MockSpawnFn
-  let lastSubprocess: ReturnType<typeof createMockSubprocess> & {
-    _onDataCb: ((data: string) => void) | null
-    _onExitCb: ((code: number) => void) | null
-  }
+  let lastSubprocess: ReturnType<typeof createMockSubprocess>
   let platformDescriptor: PropertyDescriptor | undefined
 
   beforeEach(() => {
@@ -76,10 +76,7 @@ describe('TerminalHost', () => {
     Object.defineProperty(process, 'platform', { configurable: true, value: 'linux' })
     killWithDescendantSweepMock.mockReset()
     spawnFn = vi.fn(() => {
-      const sub = createMockSubprocess() as ReturnType<typeof createMockSubprocess> & {
-        _onDataCb: ((data: string) => void) | null
-        _onExitCb: ((code: number) => void) | null
-      }
+      const sub = createMockSubprocess()
       lastSubprocess = sub
       return sub
     })
@@ -187,8 +184,7 @@ describe('TerminalHost', () => {
       expect(lastSubprocess.write).not.toHaveBeenCalled()
 
       lastSubprocess._onDataCb?.('\r\nuser@host $ ')
-      await new Promise((r) => setTimeout(r, 40))
-      expect(lastSubprocess.write).toHaveBeenCalledWith('echo hello\r')
+      await vi.waitFor(() => expect(lastSubprocess.write).toHaveBeenCalledWith('echo hello\r'))
     })
 
     it('uses the short daemon settle path when marker and prompt arrive together', async () => {
@@ -216,12 +212,7 @@ describe('TerminalHost', () => {
 
     it('delivers startup commands immediately when the spawned shell cannot emit the ready marker', async () => {
       spawnFn = vi.fn(() => {
-        const sub = createMockSubprocess({ shellPath: '/bin/sh' }) as ReturnType<
-          typeof createMockSubprocess
-        > & {
-          _onDataCb: ((data: string) => void) | null
-          _onExitCb: ((code: number) => void) | null
-        }
+        const sub = createMockSubprocess({ shellPath: '/bin/sh' })
         lastSubprocess = sub
         return sub
       })
@@ -242,12 +233,7 @@ describe('TerminalHost', () => {
 
     it('stages multiline commands for a fallback shell without paste mode', async () => {
       spawnFn = vi.fn(() => {
-        const sub = createMockSubprocess({ shellPath: '/bin/sh' }) as ReturnType<
-          typeof createMockSubprocess
-        > & {
-          _onDataCb: ((data: string) => void) | null
-          _onExitCb: ((code: number) => void) | null
-        }
+        const sub = createMockSubprocess({ shellPath: '/bin/sh' })
         lastSubprocess = sub
         return sub
       })
@@ -263,7 +249,7 @@ describe('TerminalHost', () => {
         streamClient: { onData: vi.fn(), onExit: vi.fn() }
       })
 
-      const written = (lastSubprocess.write as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]
+      const written = lastSubprocess.write.mock.calls[0]?.[0]
       // Staged: the line sources a script holding the whole command, submitted with Enter's CR.
       const scriptName = /orca-launch-[0-9a-f]+\.sh/.exec(written)?.[0]
       expect(scriptName).toBeDefined()
@@ -277,12 +263,7 @@ describe('TerminalHost', () => {
 
     it('keeps the shell-ready barrier when the spawned shell supports the marker', async () => {
       spawnFn = vi.fn(() => {
-        const sub = createMockSubprocess({ shellPath: '/bin/bash' }) as ReturnType<
-          typeof createMockSubprocess
-        > & {
-          _onDataCb: ((data: string) => void) | null
-          _onExitCb: ((code: number) => void) | null
-        }
+        const sub = createMockSubprocess({ shellPath: '/bin/bash' })
         lastSubprocess = sub
         return sub
       })
@@ -305,10 +286,7 @@ describe('TerminalHost', () => {
       spawnFn = vi.fn(() => {
         const sub = createMockSubprocess({
           startupCommandDeliveredInShellArgs: true
-        }) as ReturnType<typeof createMockSubprocess> & {
-          _onDataCb: ((data: string) => void) | null
-          _onExitCb: ((code: number) => void) | null
-        }
+        })
         lastSubprocess = sub
         return sub
       })
@@ -507,7 +485,10 @@ describe('TerminalHost', () => {
       expect(lastSubprocess.forceKill).not.toHaveBeenCalled()
       expect(host.isKilled('agent-1')).toBe(true)
 
-      const finish = killWithDescendantSweepMock.mock.calls[0][1] as () => void
+      const finish = killWithDescendantSweepMock.mock.calls[0][1]
+      if (typeof finish !== 'function') {
+        throw new Error('Expected sweep callback')
+      }
       finish()
       expect(lastSubprocess.forceKill).toHaveBeenCalled()
       expect(lastSubprocess.dispose).not.toHaveBeenCalled()

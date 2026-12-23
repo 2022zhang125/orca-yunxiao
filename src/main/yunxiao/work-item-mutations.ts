@@ -21,7 +21,7 @@ export async function addWorkItemComment(
   }
   await acquire()
   try {
-    const payload = await yunxiaoRequest<unknown>(
+    const payload = await yunxiaoRequest(
       client,
       workItemsPath(client, `/${encodeURIComponent(workItemId)}/comments`),
       { method: 'POST', body: JSON.stringify({ content: body, formatType: 'MARKDOWN' }) }
@@ -72,11 +72,10 @@ export async function updateWorkItem(
 
   await acquire()
   try {
-    await yunxiaoRequest<unknown>(
-      client,
-      workItemsPath(client, `/${encodeURIComponent(workItemId)}`),
-      { method: 'PUT', body: JSON.stringify(fields) }
-    )
+    await yunxiaoRequest(client, workItemsPath(client, `/${encodeURIComponent(workItemId)}`), {
+      method: 'PUT',
+      body: JSON.stringify(fields)
+    })
     return { ok: true }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Update failed.' }
@@ -94,7 +93,7 @@ export async function createWorkItem(
   }
   await acquire()
   try {
-    const payload = await yunxiaoRequest<unknown>(client, workItemsPath(client), {
+    const payload = await yunxiaoRequest(client, workItemsPath(client), {
       method: 'POST',
       body: JSON.stringify({
         spaceId: args.spaceId,

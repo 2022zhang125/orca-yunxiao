@@ -114,7 +114,7 @@ async function writePreset(
 ): Promise<void> {
   switch (preset) {
     case 'claude': {
-      markClaudeProjectMcpTrusted(storedPath)
+      await markClaudeProjectMcpTrusted(storedPath)
       const target = await host.claudeConfig()
       if (target) {
         const gitRoot = await resolveClaudeGitTrustRoot(storedPath)

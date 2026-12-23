@@ -19,10 +19,12 @@ import type { PersistedNativeChatSessionOptions } from '../native-chat/input/nat
 import type { AgentChatPermissionMode } from '../agent-launch/permissions/agent-chat-permission-mode'
 import type { CommitMessageAiSettings } from '../source-control/ai/generation/commit-message-ai-types'
 import type { HostSettingOverrides } from '../execution-host/host-setting-overrides'
-import type { ClaudeManagedAccount } from '../agent-accounts/managed-account-types'
-import type { ClaudeManagedAccountRuntimeSelection } from '../agent-accounts/managed-account-types'
-import type { CodexManagedAccount } from '../agent-accounts/managed-account-types'
-import type { CodexManagedAccountRuntimeSelection } from '../agent-accounts/managed-account-types'
+import type {
+  ClaudeManagedAccount,
+  ClaudeManagedAccountRuntimeSelection,
+  CodexManagedAccount,
+  CodexManagedAccountRuntimeSelection
+} from '../agent-accounts/managed-account-types'
 import type { NotificationSettings } from '../notifications/notification-settings-types'
 import type { CtrlTabOrderMode } from '../workspace-layout/tab-groups/tab-types'
 import type { TerminalQuickCommand } from '../terminal/quick-commands/terminal-quick-command-types'

@@ -101,7 +101,7 @@ const PROVIDER_META: Record<
     get description() {
       return translate(
         'auto.components.settings.TasksPane.yunxiao_description',
-        'Connect a 云效 organization and show it in Tasks.'
+        'Show 云效 in the Tasks source picker and sidebar shortcuts.'
       )
     },
     Icon: ({ className }) => <YunxiaoIcon className={className} />

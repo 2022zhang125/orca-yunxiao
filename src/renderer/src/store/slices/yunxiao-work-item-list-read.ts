@@ -67,7 +67,7 @@ export type YunxiaoListReadArgs = {
 
 export function readYunxiaoWorkItemList(args: YunxiaoListReadArgs): Promise<YunxiaoWorkItem[]> {
   const { set, get, options, cacheSuffix, operation, announce, run } = args
-  const scope = getYunxiaoReadScope(get().settings, options?.sourceContext)
+  const scope = getYunxiaoReadScope(get().yunxiaoEnvironmentId, options?.sourceContext)
   const { contextKey } = scope
   const accountId = getSelectedAccountId(get().yunxiaoStatus)
   const cacheKey = scopedYunxiaoCacheKey(scope, `${accountId ?? 'default'}::${cacheSuffix}`)
@@ -92,7 +92,7 @@ export function readYunxiaoWorkItemList(args: YunxiaoListReadArgs): Promise<Yunx
         canWriteYunxiaoReadResult(
           contextKey,
           requestGeneration,
-          get().settings,
+          get().yunxiaoEnvironmentId,
           scope.explicitSource
         )
       ) {

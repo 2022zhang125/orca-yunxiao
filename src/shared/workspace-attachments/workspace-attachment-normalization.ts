@@ -3,8 +3,10 @@ import {
   mergeWorkspaceAttachmentOrigins
 } from './workspace-attachment-origins'
 import type { WorkspaceAttachment, WorkspaceLinkedItem } from '../worktree/types'
-import { getTaskSourceCacheScope } from '../work-items/task-source-context'
-import { normalizeStoredTaskSourceContext } from '../work-items/task-source-context'
+import {
+  getTaskSourceCacheScope,
+  normalizeStoredTaskSourceContext
+} from '../work-items/task-source-context'
 import { normalizeWorkspaceLinkedItem } from './workspace-linked-item'
 import { getProvenWorkspaceReferenceIdentity } from './workspace-reference-identity'
 import { isWorkspaceLinkedItemSourceContextMatch } from './workspace-linked-item-source-context'
@@ -17,12 +19,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
-export function normalizeWorkspaceAttachment(value: unknown): WorkspaceAttachment | null {
-  if (!isRecord(value)) {
+export function normalizeWorkspaceAttachment(raw: unknown): WorkspaceAttachment | null {
+  if (!isRecord(raw)) {
     return null
   }
-  const raw = value
-  const provider = raw.provider
+  const { provider, type } = raw
   if (
     provider !== 'github' &&
     provider !== 'gitlab' &&
@@ -35,14 +36,11 @@ export function normalizeWorkspaceAttachment(value: unknown): WorkspaceAttachmen
   ) {
     return null
   }
-  const type = raw.type
   if (type !== 'issue' && type !== 'pr' && type !== 'mr') {
     return null
   }
-  if (
-    (provider === 'linear' || provider === 'jira' || provider === 'yunxiao') &&
-    type !== 'issue'
-  ) {
+  const issueOnly = provider === 'linear' || provider === 'jira' || provider === 'yunxiao'
+  if (issueOnly && type !== 'issue') {
     return null
   }
   if (type === 'mr' && provider !== 'gitlab') {
@@ -56,10 +54,7 @@ export function normalizeWorkspaceAttachment(value: unknown): WorkspaceAttachmen
     nonEmpty(raw.linearIdentifier) ??
     nonEmpty(raw.jiraIdentifier) ??
     nonEmpty(raw.yunxiaoIdentifier)
-  if (
-    raw.number === 0 &&
-    (!identifier || (provider !== 'linear' && provider !== 'jira' && provider !== 'yunxiao'))
-  ) {
+  if (raw.number === 0 && (!identifier || !issueOnly)) {
     return null
   }
   if (raw.url !== undefined) {

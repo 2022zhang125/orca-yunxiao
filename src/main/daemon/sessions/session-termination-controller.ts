@@ -1,3 +1,4 @@
+import { isProcessAlive } from '../../pty-process-liveness'
 import { PhysicalExitTracker } from '../../../shared/process-observation/physical-exit-tracker'
 import type { SubprocessHandle } from './session-subprocess-handle'
 import {
@@ -14,7 +15,8 @@ const SESSION_FORCE_KILL_MAX_ATTEMPTS = 2
 
 export type SessionTerminationControllerDeps = {
   sessionId: string
-  subprocess: Pick<SubprocessHandle, 'kill' | 'forceKill' | 'signal' | 'dispose'>
+  subprocess: Pick<SubprocessHandle, 'kill' | 'forceKill' | 'signal' | 'dispose'> & { pid?: number }
+  onLostExit?(): void
   isExited(): boolean
   releaseProducerPause(opts: { resume: boolean; reason: 'released' | 'terminating' }): void
 }
@@ -119,17 +121,20 @@ export class SessionTerminationController {
     if (!this.blocksProducerPause) {
       this.claimProducer()
     }
-    // Escalate now rather than spend the physical-exit budget waiting for graceful shutdown.
-    await this.requestForceKillWithRetry(idleGuard).catch((error: unknown) => {
-      this.giveUpProducer()
-      throw error
-    })
     try {
+      await this.requestForceKillWithRetry(idleGuard).catch((error: unknown) => {
+        this.giveUpProducer()
+        throw error
+      })
       await this.waitForPhysicalExit(timeoutMs)
     } catch (error) {
-      // A fulfilled request without exit cannot suppress the next explicit cleanup attempt.
       this.forceKillRequest = null
-      throw error
+      // ConPTY can lose the exit event after the OS reaps the child.
+      const { pid } = this.deps.subprocess
+      if (!this.deps.onLostExit || pid === undefined || isProcessAlive(pid)) {
+        throw error
+      }
+      this.deps.onLostExit()
     }
   }
 

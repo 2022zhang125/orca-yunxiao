@@ -1,24 +1,10 @@
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { describe, expect, it } from 'vitest'
 import { indexFixWorktreesByWorkItem, summarizeFixPhase } from './task-page-yunxiao-fix-progress'
 import type { Worktree } from '../../../shared/worktree/types'
 
 function worktree(overrides: Partial<Worktree> & { id: string }): Worktree {
-  return {
-    repoId: 'repo',
-    path: `/tmp/${overrides.id}`,
-    branch: 'main',
-    displayName: overrides.id,
-    comment: '',
-    linkedIssue: null,
-    linkedPR: null,
-    linkedLinearIssue: null,
-    isArchived: false,
-    isUnread: false,
-    isPinned: false,
-    sortOrder: 0,
-    lastActivityAt: 0,
-    ...overrides
-  } as Worktree
+  return makeWorktree({ repoId: 'repo', ...overrides })
 }
 
 describe('yunxiao fix workspace lookup', () => {

@@ -1,6 +1,7 @@
-import { useId, useLayoutEffect, useState } from 'react'
+import { useId, useState } from 'react'
 import { LoaderCircle, Lock } from 'lucide-react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,9 +15,8 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/class-names'
-import { hasRemoteProviderRuntime } from '@/runtime/hosts/observations/provider-runtime-context'
 import { YUNXIAO_DEFAULT_ENDPOINT } from '../../../shared/yunxiao-types'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 type YunxiaoConnectDialogProps = {
   open: boolean
@@ -31,15 +31,27 @@ type ConnectState = 'idle' | 'connecting' | 'error'
 // Why: 云效 scopes every project-management call to an organization, so the
 // connect flow collects the organization id alongside the personal access
 // token instead of a site URL like the Jira dialog.
-export function YunxiaoConnectDialog({
+export function YunxiaoConnectDialog(props: YunxiaoConnectDialogProps): React.JSX.Element | null {
+  const environmentId = useAppStoreKey('yunxiaoEnvironmentId')
+  return props.open ? (
+    <YunxiaoConnectForm
+      key={JSON.stringify(environmentId)}
+      {...props}
+      environmentId={environmentId}
+    />
+  ) : null
+}
+
+function YunxiaoConnectForm({
+  environmentId,
   open,
   onOpenChange,
   onConnected,
   overlayClassName,
   contentClassName
-}: YunxiaoConnectDialogProps): React.JSX.Element {
-  const connectYunxiao = useAppStore((s) => s.connectYunxiao)
-  const settings = useAppStore((s) => s.settings)
+}: YunxiaoConnectDialogProps & { environmentId: string | null }): React.JSX.Element {
+  const t = useTranslate()
+  const connectYunxiao = appStoreActions.connectYunxiao
   const mountedRef = useMountedRef()
   const organizationId = useId()
   const tokenId = useId()
@@ -52,31 +64,18 @@ export function YunxiaoConnectDialog({
   const [connectState, setConnectState] = useState<ConnectState>('idle')
   const [connectError, setConnectError] = useState<string | null>(null)
 
-  // Start every open with a clean slate so a previously-typed secret or old
-  // error can't linger across reopens. Runs before paint so a stale credential
-  // never renders for a frame.
-  useLayoutEffect(() => {
-    if (!open) {
-      return
-    }
-    setOrganization('')
-    setAccessToken('')
-    setEndpoint('')
-    setConnectState('idle')
-    setConnectError(null)
-  }, [open])
-
   const canSubmit =
     Boolean(organization.trim()) && Boolean(accessToken.trim()) && connectState !== 'connecting'
-  const credentialStorageCopy = hasRemoteProviderRuntime(settings)
-    ? translate(
-        'auto.components.yunxiao.connect.dialog.storage_remote',
-        'Your token is sent to the selected remote runtime and stored there with runtime-supported encryption.'
-      )
-    : translate(
-        'auto.components.yunxiao.connect.dialog.storage_local',
-        'Your token is stored locally and encrypted when local runtime storage supports it.'
-      )
+  const credentialStorageCopy =
+    environmentId !== null
+      ? t(
+          'auto.components.yunxiao.connect.dialog.storage_remote',
+          'Your token is sent to the selected remote runtime and stored there with runtime-supported encryption.'
+        )
+      : t(
+          'auto.components.yunxiao.connect.dialog.storage_local',
+          'Your token is stored locally and encrypted when local runtime storage supports it.'
+        )
 
   const clearErrorOnEdit = (): void => {
     if (connectState === 'error') {
@@ -133,12 +132,12 @@ export function YunxiaoConnectDialog({
         overlayClassName={overlayClassName}
         className={cn('sm:max-w-md', contentClassName)}
       >
-        <DialogHeader className="gap-3">
-          <DialogTitle className="leading-tight">
-            {translate('auto.components.yunxiao.connect.dialog.title', 'Connect 云效 organization')}
+        <DialogHeader>
+          <DialogTitle>
+            {t('auto.components.yunxiao.connect.dialog.title', 'Connect 云效 organization')}
           </DialogTitle>
           <DialogDescription>
-            {translate(
+            {t(
               'auto.components.yunxiao.connect.dialog.description',
               'Use your 云效 organization ID and a personal access token to browse work items.'
             )}
@@ -154,16 +153,13 @@ export function YunxiaoConnectDialog({
         >
           <div className="flex flex-col gap-3">
             <div className="space-y-2">
-              <Label htmlFor={organizationId} className="text-xs">
-                {translate(
-                  'auto.components.yunxiao.connect.dialog.organization_label',
-                  'Organization ID'
-                )}
+              <Label htmlFor={organizationId} variant="dialog-field">
+                {t('auto.components.yunxiao.connect.dialog.organization_label', 'Organization ID')}
               </Label>
               <Input
                 id={organizationId}
                 autoFocus
-                placeholder={translate(
+                placeholder={t(
                   'auto.components.yunxiao.connect.dialog.organization_placeholder',
                   '5f7f2b1c9a8e4d2b6c3a1f0e'
                 )}
@@ -176,16 +172,13 @@ export function YunxiaoConnectDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor={tokenId} className="text-xs">
-                {translate(
-                  'auto.components.yunxiao.connect.dialog.token_label',
-                  'Personal access token'
-                )}
+              <Label htmlFor={tokenId} variant="dialog-field">
+                {t('auto.components.yunxiao.connect.dialog.token_label', 'Personal access token')}
               </Label>
               <Input
                 id={tokenId}
                 type="password"
-                placeholder={translate(
+                placeholder={t(
                   'auto.components.yunxiao.connect.dialog.token_placeholder',
                   '云效 personal access token'
                 )}
@@ -200,8 +193,8 @@ export function YunxiaoConnectDialog({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor={endpointId} className="text-xs">
-                {translate(
+              <Label htmlFor={endpointId} variant="dialog-field">
+                {t(
                   'auto.components.yunxiao.connect.dialog.endpoint_label',
                   'OpenAPI endpoint (optional)'
                 )}
@@ -223,7 +216,7 @@ export function YunxiaoConnectDialog({
               </p>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.yunxiao.connect.dialog.token_hint',
                 'Create a token under 个人设置 › 个人访问令牌 in 云效, and copy the organization ID from 组织管理 › 基本信息.'
               )}
@@ -240,16 +233,16 @@ export function YunxiaoConnectDialog({
               onClick={() => onOpenChange(false)}
               disabled={connectState === 'connecting'}
             >
-              {translate('auto.components.yunxiao.connect.dialog.cancel', 'Cancel')}
+              {t('auto.components.yunxiao.connect.dialog.cancel', 'Cancel')}
             </Button>
             <Button type="submit" disabled={!canSubmit}>
               {connectState === 'connecting' ? (
                 <>
                   <LoaderCircle className="size-4 animate-spin" />
-                  {translate('auto.components.yunxiao.connect.dialog.verifying', 'Verifying…')}
+                  {t('auto.components.yunxiao.connect.dialog.verifying', 'Verifying…')}
                 </>
               ) : (
-                translate('auto.components.yunxiao.connect.dialog.connect', 'Connect')
+                t('auto.components.yunxiao.connect.dialog.connect', 'Connect')
               )}
             </Button>
           </DialogFooter>

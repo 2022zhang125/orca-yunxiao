@@ -3,7 +3,8 @@ import { Download, ExternalLink, Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import type { YunxiaoDefectAttachment } from '@/components/task-page-yunxiao-defect-report'
 import type { YunxiaoWorkItemFile } from '../../../shared/yunxiao-types'
 
@@ -39,6 +40,7 @@ function formatSize(bytes: number | undefined): string | null {
  * download instead of pretending to preview.
  */
 function AttachmentSurface({ file }: { file: YunxiaoWorkItemFile }): React.JSX.Element {
+  const t = useTranslate()
   const suffix = suffixOf(file)
   if (IMAGE_SUFFIXES.has(suffix)) {
     return (
@@ -58,33 +60,38 @@ function AttachmentSurface({ file }: { file: YunxiaoWorkItemFile }): React.JSX.E
   return (
     <div className="flex flex-col items-center gap-3 text-center">
       <p className="text-[13px] text-muted-foreground">
-        {translate(
+        {t(
           'auto.components.TaskPage.yunxiao_attachment_no_preview',
           'No preview for .{{value0}} files.',
           { value0: suffix || 'bin' }
         )}
       </p>
-      <Button variant="secondary" size="sm" onClick={() => window.api.shell.openUrl(file.url)}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => openAppHttpLink(file.url, { destination: 'system' })}
+      >
         <Download className="size-3.5" />
-        {translate('auto.components.TaskPage.yunxiao_attachment_download', 'Download')}
+        {t('auto.components.TaskPage.yunxiao_attachment_download', 'Download')}
       </Button>
     </div>
   )
 }
 
 function ViewerBody({ state }: { state: ResolvedState }): React.JSX.Element {
+  const t = useTranslate()
   switch (state.kind) {
     case 'loading':
       return (
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden />
-          {translate('auto.components.TaskPage.yunxiao_attachment_loading', 'Opening attachment…')}
+          {t('auto.components.TaskPage.yunxiao_attachment_loading', 'Opening attachment…')}
         </div>
       )
     case 'error':
       return (
         <p className="max-w-sm text-center text-[13px] text-muted-foreground">
-          {translate(
+          {t(
             'auto.components.TaskPage.yunxiao_attachment_failed',
             'This attachment could not be opened. It may have been removed, or the 云效 account may not have access to it.'
           )}
@@ -110,6 +117,7 @@ export function TaskPageYunxiaoAttachmentViewer({
   resolve: YunxiaoAttachmentResolver
   onClose: () => void
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const [state, setState] = useState<ResolvedState>({ kind: 'loading' })
 
   useEffect(() => {
@@ -144,11 +152,12 @@ export function TaskPageYunxiaoAttachmentViewer({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton
-        className="flex h-[80vh] w-[80vw] max-w-[80vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[80vw]"
+        className="flex h-[80vh] w-[80vw] max-w-[80vw] flex-col overflow-hidden sm:max-w-[80vw]"
+        size="flush"
       >
         <DialogTitle className="sr-only">{file?.name ?? attachment.name}</DialogTitle>
         <DialogDescription className="sr-only">
-          {translate(
+          {t(
             'auto.components.TaskPage.yunxiao_attachment_dialog_description',
             'Attachment preview'
           )}
@@ -165,8 +174,8 @@ export function TaskPageYunxiaoAttachmentViewer({
               variant="ghost"
               size="icon-xs"
               className="ml-auto mr-6"
-              onClick={() => window.api.shell.openUrl(file.url)}
-              aria-label={translate(
+              onClick={() => openAppHttpLink(file.url, { destination: 'system' })}
+              aria-label={t(
                 'auto.components.TaskPage.yunxiao_attachment_open_external',
                 'Open in browser'
               )}

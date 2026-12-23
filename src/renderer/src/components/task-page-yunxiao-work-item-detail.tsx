@@ -15,6 +15,7 @@ import {
   type YunxiaoAttachmentResolver
 } from '@/components/task-page-yunxiao-attachment-viewer'
 import { translate } from '@/i18n/i18n'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { YunxiaoWorkItem, YunxiaoWorkItemFile } from '../../../shared/yunxiao-types'
 
@@ -83,23 +84,22 @@ function InlineField({ label, value }: { label: string; value: string }): React.
 }
 
 function IdentityStrip({ workItem }: { workItem: YunxiaoWorkItem }): React.JSX.Element {
+  const locale = useIntlLocale()
+  const t = useTranslate()
   const entries = [
+    [t('auto.components.TaskPage.yunxiao_detail_project', 'Project'), workItem.project.name],
     [
-      translate('auto.components.TaskPage.yunxiao_detail_project', 'Project'),
-      workItem.project.name
+      t('auto.components.TaskPage.yunxiao_detail_reporter', 'Reporter'),
+      workItem.creator?.displayName ?? t('auto.components.TaskPage.5ebff3a0aa', 'None')
     ],
     [
-      translate('auto.components.TaskPage.yunxiao_detail_reporter', 'Reporter'),
-      workItem.creator?.displayName ?? translate('auto.components.TaskPage.5ebff3a0aa', 'None')
-    ],
-    [
-      translate('auto.components.TaskPage.yunxiao_detail_created', 'Created'),
-      new Date(workItem.createdAt).toLocaleString()
+      t('auto.components.TaskPage.yunxiao_detail_created', 'Created'),
+      new Date(workItem.createdAt).toLocaleString(locale)
     ]
   ]
   if (workItem.sprintName) {
     entries.push([
-      translate('auto.components.TaskPage.yunxiao_sprint_label', 'Sprint'),
+      t('auto.components.TaskPage.yunxiao_sprint_label', 'Sprint'),
       workItem.sprintName
     ])
   }
@@ -124,6 +124,7 @@ function IdentityStrip({ workItem }: { workItem: YunxiaoWorkItem }): React.JSX.E
  * `background` would lift it in light and sink it in dark.
  */
 function ClaimPair({ report }: { report: YunxiaoDefectReport }): React.JSX.Element | null {
+  const t = useTranslate()
   const { expected, actual } = report.fields
   if (!expected && !actual) {
     return null
@@ -131,13 +132,13 @@ function ClaimPair({ report }: { report: YunxiaoDefectReport }): React.JSX.Eleme
   const sides = [
     {
       value: expected,
-      label: translate('auto.components.TaskPage.yunxiao_detail_expected', 'Expected'),
+      label: t('auto.components.TaskPage.yunxiao_detail_expected', 'Expected'),
       rail: 'border-status-success-border',
       tone: 'text-status-success'
     },
     {
       value: actual,
-      label: translate('auto.components.TaskPage.yunxiao_detail_actual', 'Actual'),
+      label: t('auto.components.TaskPage.yunxiao_detail_actual', 'Actual'),
       rail: 'border-status-danger-border',
       tone: 'text-status-danger'
     }
@@ -163,7 +164,8 @@ function ClaimPair({ report }: { report: YunxiaoDefectReport }): React.JSX.Eleme
  * "1." with nothing after it claims a sequence that isn't there.
  */
 function ReproductionSteps({ steps }: { steps: string }): React.JSX.Element {
-  const label = translate('auto.components.TaskPage.yunxiao_detail_steps', 'Steps to reproduce')
+  const t = useTranslate()
+  const label = t('auto.components.TaskPage.yunxiao_detail_steps', 'Steps to reproduce')
   const parts = splitReproductionSteps(steps)
   if (parts.length < 2) {
     return <ProseBlock label={label} body={steps} />
@@ -299,6 +301,7 @@ function DetailBody({
   state: DetailState
   onOpenAttachment: (attachment: YunxiaoDefectAttachment) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const report = useMemo(
     () => (state.kind === 'ready' ? parseYunxiaoDefectReport(state.description) : null),
     [state]
@@ -308,13 +311,13 @@ function DetailBody({
       return (
         <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
-          {translate('auto.components.TaskPage.yunxiao_detail_loading', 'Loading details…')}
+          {t('auto.components.TaskPage.yunxiao_detail_loading', 'Loading details…')}
         </div>
       )
     case 'error':
       return (
         <p className="text-[12px] text-status-danger">
-          {translate(
+          {t(
             'auto.components.TaskPage.yunxiao_detail_failed',
             'Could not load this item. Open it in 云效 to see the full content.'
           )}
@@ -323,7 +326,7 @@ function DetailBody({
     case 'empty':
       return (
         <p className="text-[12px] text-muted-foreground">
-          {translate('auto.components.TaskPage.yunxiao_detail_empty', 'No description.')}
+          {t('auto.components.TaskPage.yunxiao_detail_empty', 'No description.')}
         </p>
       )
     case 'ready':

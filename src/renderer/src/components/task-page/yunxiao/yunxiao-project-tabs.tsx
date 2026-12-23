@@ -8,7 +8,7 @@ import {
 } from '@dnd-kit/sortable'
 import { TabDragPointerSensor } from '@/components/tab-group/drag/tab-drag-pointer-sensor'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { YunxiaoProject } from '../../../../../shared/yunxiao-types'
 import { getYunxiaoProjectKey } from './yunxiao-project-work-items'
@@ -34,6 +34,7 @@ function ProjectTab({
   onSelect: (key: string) => void
   onMove: (key: string, direction: -1 | 1) => void
 }) {
+  const t = useTranslate()
   const id = getYunxiaoProjectKey(project)
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
   return (
@@ -57,16 +58,13 @@ function ProjectTab({
           onMove(id, event.key === 'ArrowLeft' ? -1 : 1)
         }
       }}
-      className={cn(
-        'h-8 max-w-56 cursor-grab select-none px-3 text-xs',
-        isDragging && 'z-10 cursor-grabbing bg-accent ring-1 ring-ring'
-      )}
+      className={cn('h-8 max-w-56 cursor-grab select-none', isDragging && 'z-10 cursor-grabbing')}
       style={{
         transform: transform ? `translateX(${transform.x}px)` : undefined,
         transition,
         touchAction: 'pan-y'
       }}
-      title={translate(
+      title={t(
         'auto.components.TaskPage.yunxiao_project_reorder_hint',
         '{{value0}} — hold to drag; Alt+Left/Right to reorder',
         {
@@ -93,6 +91,7 @@ export function YunxiaoProjectTabs({
   onSelect,
   onReorder
 }: ProjectTabsProps) {
+  const t = useTranslate()
   const [dragging, setDragging] = useState(false)
   const sensors = useSensors(
     useSensor(TabDragPointerSensor, {
@@ -123,13 +122,13 @@ export function YunxiaoProjectTabs({
         value={activeProjectKey ?? ''}
         activationMode="manual"
         onValueChange={onSelect}
-        className="min-w-0 flex-1 gap-0"
+        className="min-w-0 flex-1"
       >
         <div className="scrollbar-sleek overflow-x-auto pb-1">
           <TabsList
             variant="line"
-            className="h-8 min-w-max justify-start p-0"
-            aria-label={translate('auto.components.TaskPage.yunxiao_project_tabs', '云效 projects')}
+            className="h-8 min-w-max justify-start"
+            aria-label={t('auto.components.TaskPage.yunxiao_project_tabs', '云效 projects')}
           >
             <SortableContext items={keys} strategy={horizontalListSortingStrategy}>
               {projects.map((project) => (

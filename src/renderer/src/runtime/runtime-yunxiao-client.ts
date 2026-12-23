@@ -1,4 +1,3 @@
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type {
   YunxiaoAccountSelection,
   YunxiaoComment,
@@ -18,36 +17,22 @@ import type {
 import { callRuntimeRpc } from './rpc/calls/runtime-rpc-call'
 import type { TaskSourceContext } from '../../../shared/work-items/task-source-context'
 import type { RuntimeClientTarget } from '../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { defaultScopeSource, rowLessSourceTarget } from './hosts/selection/default-creation-host'
+import { taskSourceRuntimeTarget } from '@/lib/work-items/task-source-runtime-target'
 import { isRuntimeProviderSearchQueryWithinLimit } from './issue-search/runtime-provider-search-bounds'
 
-export type RuntimeYunxiaoSettings =
-  | Pick<GlobalSettings, 'activeRuntimeEnvironmentId'>
-  | TaskSourceContext
-  | null
-  | undefined
+type YunxiaoSource = RuntimeClientTarget | TaskSourceContext | null
 
 export type YunxiaoConnectResult =
   | { ok: true; viewer: YunxiaoViewer }
   | { ok: false; error: string }
 export type YunxiaoCommentResult = { ok: true; id: string } | { ok: false; error: string }
 
-function isTaskSourceRuntimeSettings(
-  settings: RuntimeYunxiaoSettings
-): settings is TaskSourceContext {
-  return settings !== null && settings !== undefined && 'kind' in settings
+function getYunxiaoRuntimeTarget(source: YunxiaoSource): RuntimeClientTarget {
+  return !source || source.kind === 'task-source' ? taskSourceRuntimeTarget(source) : source
 }
 
-function getYunxiaoRuntimeTarget(settings: RuntimeYunxiaoSettings): RuntimeClientTarget {
-  return rowLessSourceTarget(
-    isTaskSourceRuntimeSettings(settings) ? settings : defaultScopeSource(settings)
-  )
-}
-
-export async function yunxiaoStatus(
-  settings: RuntimeYunxiaoSettings
-): Promise<YunxiaoConnectionStatus> {
-  const target = getYunxiaoRuntimeTarget(settings)
+export async function yunxiaoStatus(source: YunxiaoSource): Promise<YunxiaoConnectionStatus> {
+  const target = getYunxiaoRuntimeTarget(source)
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoConnectionStatus>(target, 'yunxiao.status', undefined, {
         timeoutMs: 15_000
@@ -56,20 +41,20 @@ export async function yunxiaoStatus(
 }
 
 export async function yunxiaoConnect(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   args: { organizationId: string; accessToken: string; endpoint?: string }
 ): Promise<YunxiaoConnectResult> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoConnectResult>(target, 'yunxiao.connect', args, { timeoutMs: 30_000 })
     : window.api.yunxiao.connect(args)
 }
 
 export async function yunxiaoDisconnect(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   accountId?: string | null
 ): Promise<void> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   if (target.kind === 'environment') {
     await callRuntimeRpc<{ ok: true }>(
       target,
@@ -83,10 +68,10 @@ export async function yunxiaoDisconnect(
 }
 
 export async function yunxiaoSelectAccount(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   accountId: YunxiaoAccountSelection
 ): Promise<YunxiaoConnectionStatus> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoConnectionStatus>(
         target,
@@ -98,10 +83,10 @@ export async function yunxiaoSelectAccount(
 }
 
 export async function yunxiaoTestConnection(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   accountId?: string | null
 ): Promise<YunxiaoConnectResult> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoConnectResult>(
         target,
@@ -113,7 +98,7 @@ export async function yunxiaoTestConnection(
 }
 
 export async function yunxiaoSearchWorkItems(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   query: string,
   limit?: number,
   accountId?: YunxiaoAccountSelection | null
@@ -121,7 +106,7 @@ export async function yunxiaoSearchWorkItems(
   if (!isRuntimeProviderSearchQueryWithinLimit(query)) {
     return []
   }
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { query, limit, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoWorkItem[]>(target, 'yunxiao.searchWorkItems', args, {
@@ -131,13 +116,13 @@ export async function yunxiaoSearchWorkItems(
 }
 
 export async function yunxiaoListWorkItems(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   filter?: YunxiaoWorkItemFilter,
   limit?: number,
   accountId?: YunxiaoAccountSelection | null,
   projectId?: string
 ): Promise<YunxiaoWorkItem[]> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { filter, limit, accountId: accountId ?? undefined, projectId }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoWorkItem[]>(target, 'yunxiao.listWorkItems', args, {
@@ -147,11 +132,11 @@ export async function yunxiaoListWorkItems(
 }
 
 export async function yunxiaoGetWorkItem(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   workItemId: string,
   accountId?: string | null
 ): Promise<YunxiaoWorkItem | null> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { workItemId, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoWorkItem | null>(target, 'yunxiao.getWorkItem', args, {
@@ -161,12 +146,12 @@ export async function yunxiaoGetWorkItem(
 }
 
 export async function yunxiaoGetWorkItemFile(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   workItemId: string,
   fileId: string,
   accountId?: string | null
 ): Promise<YunxiaoWorkItemFile | null> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { workItemId, fileId, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoWorkItemFile | null>(target, 'yunxiao.getWorkItemFile', args, {
@@ -176,10 +161,10 @@ export async function yunxiaoGetWorkItemFile(
 }
 
 export async function yunxiaoCreateWorkItem(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   args: YunxiaoCreateWorkItemArgs
 ): Promise<YunxiaoCreateWorkItemResult> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoCreateWorkItemResult>(target, 'yunxiao.createWorkItem', args, {
         timeoutMs: 30_000
@@ -188,12 +173,12 @@ export async function yunxiaoCreateWorkItem(
 }
 
 export async function yunxiaoUpdateWorkItem(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   workItemId: string,
   updates: YunxiaoWorkItemUpdate,
   accountId?: string | null
 ): Promise<YunxiaoMutationResult> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { workItemId, updates, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoMutationResult>(target, 'yunxiao.updateWorkItem', args, {
@@ -203,12 +188,12 @@ export async function yunxiaoUpdateWorkItem(
 }
 
 export async function yunxiaoAddWorkItemComment(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   workItemId: string,
   body: string,
   accountId?: string | null
 ): Promise<YunxiaoCommentResult> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { workItemId, body, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoCommentResult>(target, 'yunxiao.addWorkItemComment', args, {
@@ -218,11 +203,11 @@ export async function yunxiaoAddWorkItemComment(
 }
 
 export async function yunxiaoWorkItemComments(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   workItemId: string,
   accountId?: string | null
 ): Promise<YunxiaoComment[]> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { workItemId, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoComment[]>(target, 'yunxiao.workItemComments', args, {
@@ -232,10 +217,10 @@ export async function yunxiaoWorkItemComments(
 }
 
 export async function yunxiaoListProjects(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   accountId?: YunxiaoAccountSelection | null
 ): Promise<YunxiaoProject[]> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoProject[]>(
         target,
@@ -247,12 +232,12 @@ export async function yunxiaoListProjects(
 }
 
 export async function yunxiaoListWorkItemTypes(
-  settings: RuntimeYunxiaoSettings,
+  source: YunxiaoSource,
   spaceId: string,
   category?: YunxiaoWorkItemCategory,
   accountId?: string | null
 ): Promise<YunxiaoWorkItemType[]> {
-  const target = getYunxiaoRuntimeTarget(settings)
+  const target = getYunxiaoRuntimeTarget(source)
   const args = { spaceId, category, accountId: accountId ?? undefined }
   return target.kind === 'environment'
     ? callRuntimeRpc<YunxiaoWorkItemType[]>(target, 'yunxiao.listWorkItemTypes', args, {

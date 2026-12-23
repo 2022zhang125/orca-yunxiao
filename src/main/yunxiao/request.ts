@@ -1,3 +1,4 @@
+import { isYunxiaoRecord } from './yunxiao-record'
 import { ensureElectronProxyFromEnvironment } from '../network/proxy-settings'
 import { getMainHttpClient } from '../network/http-client'
 import { withSpan } from '../observability/tracer'
@@ -48,7 +49,7 @@ function describeErrorCause(error: unknown): string | undefined {
   if (!error || typeof error !== 'object' || !('cause' in error)) {
     return undefined
   }
-  const cause = (error as { cause?: unknown }).cause
+  const cause = error.cause
   if (cause instanceof Error) {
     return `${cause.name}: ${cause.message}`
   }
@@ -96,17 +97,16 @@ async function yunxiaoFetch(url: string, init: RequestInit): Promise<Response> {
 
 async function readYunxiaoError(response: Response): Promise<string> {
   try {
-    const data = (await response.json()) as {
-      errorMessage?: string
-      errorMsg?: string
-      message?: string
-      errorCode?: string
+    const data: unknown = await response.json()
+    if (!isYunxiaoRecord(data)) {
+      return response.statusText || `云效 request failed (${response.status})`
     }
     const messages = [data.errorMessage, data.errorMsg, data.message].filter(
       (value): value is string => typeof value === 'string' && value.length > 0
     )
     if (messages.length > 0) {
-      return data.errorCode ? `${messages[0]} (${data.errorCode})` : messages[0]
+      const code = data.errorCode
+      return typeof code === 'string' && code ? `${messages[0]} (${code})` : messages[0]
     }
   } catch {
     // Fall through to status text.
@@ -114,12 +114,12 @@ async function readYunxiaoError(response: Response): Promise<string> {
   return response.statusText || `云效 request failed (${response.status})`
 }
 
-export async function requestWithToken<T>(
+export async function requestWithToken(
   endpoint: string,
   accessToken: string,
   path: string,
   init?: RequestInit
-): Promise<T> {
+): Promise<unknown> {
   const headers = new Headers(init?.headers)
   headers.set('Accept', 'application/json')
   headers.set('Content-Type', 'application/json')
@@ -130,17 +130,17 @@ export async function requestWithToken<T>(
     throw new YunxiaoApiError(await readYunxiaoError(response), response.status)
   }
   if (response.status === 204) {
-    return null as T
+    return null
   }
-  return (await response.json()) as T
+  return response.json()
 }
 
-export async function yunxiaoRequest<T>(
+export async function yunxiaoRequest(
   client: YunxiaoClientForAccount,
   path: string,
   init?: RequestInit
-): Promise<T> {
-  return requestWithToken<T>(client.account.endpoint, client.accessToken, path, init)
+): Promise<unknown> {
+  return requestWithToken(client.account.endpoint, client.accessToken, path, init)
 }
 
 export function isAuthError(error: unknown): boolean {

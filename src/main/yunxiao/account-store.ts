@@ -1,5 +1,7 @@
+import { writeOwnerOnlyFileDurable } from '../filesystem/owner-only-durable-file-write'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdir, readFile, stat, rm } from 'node:fs/promises'
+import { isYunxiaoRecord } from './yunxiao-record'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -20,8 +22,8 @@ export type YunxiaoAccountFile = {
   accounts: YunxiaoAccount[]
 }
 
-let cachedAccountFile: YunxiaoAccountFile | null = null
-let accountFileLoaded = false
+let accountFile: Promise<YunxiaoAccountFile> | undefined
+let writes = Promise.resolve()
 const cachedTokens = new Map<string, string>()
 // Why: decrypt failures are recorded per account so getStatus can explain
 // failing reads without re-touching the keychain on every status poll.
@@ -43,22 +45,16 @@ function getTokenPath(accountId: string): string {
   return join(getTokenDir(), `${Buffer.from(accountId).toString('base64url')}.enc`)
 }
 
-function ensureDir(dir: string): void {
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true })
-  }
-}
-
 function emptyAccountFile(): YunxiaoAccountFile {
   return { version: 1, activeAccountId: null, selectedAccountId: null, accounts: [] }
 }
 
-export function hasStoredToken(accountId: string): boolean {
+async function hasStoredToken(accountId: string): Promise<boolean> {
   if (cachedTokens.has(accountId)) {
     return true
   }
   try {
-    return statSync(getTokenPath(accountId)).size > 0
+    return (await stat(getTokenPath(accountId))).size > 0
   } catch {
     return false
   }
@@ -68,11 +64,10 @@ export function getCredentialError(accountId: string): string | undefined {
   return credentialErrors.get(accountId)
 }
 
-function normalizeAccount(input: unknown): YunxiaoAccount | null {
-  if (!input || typeof input !== 'object') {
+function normalizeAccount(record: unknown): YunxiaoAccount | null {
+  if (!isYunxiaoRecord(record)) {
     return null
   }
-  const record = input as Record<string, unknown>
   if (
     typeof record.id !== 'string' ||
     typeof record.organizationId !== 'string' ||
@@ -92,21 +87,25 @@ function normalizeAccount(input: unknown): YunxiaoAccount | null {
   }
 }
 
-function readAccountFileFromDisk(): YunxiaoAccountFile {
-  const path = getAccountFilePath()
-  if (!existsSync(path)) {
-    return emptyAccountFile()
+export async function accountsWithTokens(accounts: YunxiaoAccount[]): Promise<YunxiaoAccount[]> {
+  const result: YunxiaoAccount[] = []
+  for (const account of accounts) {
+    if (await hasStoredToken(account.id)) {
+      result.push(account)
+    }
   }
+  return result
+}
+
+async function readAccountFileFromDisk(): Promise<YunxiaoAccountFile> {
   try {
-    const parsed = JSON.parse(
-      readFileSync(path, { encoding: 'utf-8' })
-    ) as Partial<YunxiaoAccountFile>
-    const accounts = Array.isArray(parsed.accounts)
-      ? parsed.accounts
-          .map((account) => normalizeAccount(account))
-          .filter((account): account is YunxiaoAccount => account !== null)
-          .filter((account) => hasStoredToken(account.id))
-      : []
+    const parsed: unknown = JSON.parse(await readFile(getAccountFilePath(), 'utf8'))
+    if (!isYunxiaoRecord(parsed) || !Array.isArray(parsed.accounts)) {
+      return emptyAccountFile()
+    }
+    const accounts = await accountsWithTokens(
+      parsed.accounts.map(normalizeAccount).filter((account) => account !== null)
+    )
     return {
       version: 1,
       ...resolveSelection(accounts, parsed.activeAccountId, parsed.selectedAccountId),
@@ -130,32 +129,36 @@ function resolveSelection(
     selectedCandidate === 'all' ||
     (typeof selectedCandidate === 'string' &&
       accounts.some((entry) => entry.id === selectedCandidate))
-      ? (selectedCandidate as YunxiaoAccountSelection)
+      ? selectedCandidate
       : activeAccountId
   return { activeAccountId, selectedAccountId }
 }
 
-export function getAccountFile(): YunxiaoAccountFile {
-  if (!accountFileLoaded || !cachedAccountFile) {
-    cachedAccountFile = readAccountFileFromDisk()
-    accountFileLoaded = true
-  }
-  return cachedAccountFile
+export function getAccountFile(): Promise<YunxiaoAccountFile> {
+  return (accountFile ??= readAccountFileFromDisk())
 }
 
-export function writeAccountFile(file: YunxiaoAccountFile): void {
-  ensureDir(getOrcaDir())
-  const accounts = file.accounts.filter((account) => hasStoredToken(account.id))
-  cachedAccountFile = {
-    version: 1,
-    ...resolveSelection(accounts, file.activeAccountId, file.selectedAccountId),
-    accounts
-  }
-  accountFileLoaded = true
-  writeFileSync(getAccountFilePath(), JSON.stringify(cachedAccountFile, null, 2), {
-    encoding: 'utf-8',
-    mode: 0o600
+// Keep each token change and account selection in the same write queue.
+export function updateAccountFile(
+  change: (file: YunxiaoAccountFile) => Promise<YunxiaoAccountFile> | YunxiaoAccountFile
+): Promise<void> {
+  const write = writes.then(async () => {
+    const current = await getAccountFile()
+    const file = await change(current)
+    if (file === current) {
+      return
+    }
+    const accounts = await accountsWithTokens(file.accounts)
+    const next: YunxiaoAccountFile = {
+      version: 1,
+      ...resolveSelection(accounts, file.activeAccountId, file.selectedAccountId),
+      accounts
+    }
+    await writeOwnerOnlyFileDurable(getAccountFilePath(), JSON.stringify(next, null, 2))
+    accountFile = Promise.resolve(next)
   })
+  writes = write.catch(() => {})
+  return write
 }
 
 export async function readToken(accountId: string): Promise<string | null> {
@@ -164,11 +167,8 @@ export async function readToken(accountId: string): Promise<string | null> {
     return cached
   }
   const path = getTokenPath(accountId)
-  if (!existsSync(path)) {
-    return null
-  }
   try {
-    const raw = readFileSync(path)
+    const raw = await readFile(path)
     const token = await readStoredCredentialToken('Yunxiao', raw)
     if (token) {
       cachedTokens.set(accountId, token)
@@ -185,21 +185,16 @@ export async function readToken(accountId: string): Promise<string | null> {
 }
 
 export async function saveToken(accountId: string, accessToken: string): Promise<void> {
-  ensureDir(getOrcaDir())
-  ensureDir(getTokenDir())
+  await mkdir(getTokenDir(), { recursive: true, mode: 0o700 })
   await writeEncryptedCredential('Yunxiao', getTokenPath(accountId), accessToken)
   cachedTokens.set(accountId, accessToken)
   credentialErrors.delete(accountId)
 }
 
-export function deleteToken(accountId: string): void {
+export async function deleteToken(accountId: string): Promise<void> {
+  await rm(getTokenPath(accountId), { force: true })
   cachedTokens.delete(accountId)
   credentialErrors.delete(accountId)
-  try {
-    unlinkSync(getTokenPath(accountId))
-  } catch {
-    // Token may not exist — safe to ignore.
-  }
 }
 
 export function normalizeYunxiaoEndpoint(endpoint: string | null | undefined): string {

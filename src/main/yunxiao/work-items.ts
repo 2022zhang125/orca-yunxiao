@@ -105,7 +105,7 @@ async function searchWorkItemsInProject(
   client: YunxiaoClientForAccount,
   args: { spaceId: string; filter: YunxiaoWorkItemFilter; limit: number; subject?: string }
 ): Promise<YunxiaoWorkItem[]> {
-  const payload = await yunxiaoRequest<unknown>(client, workItemsPath(client, ':search'), {
+  const payload = await yunxiaoRequest(client, workItemsPath(client, ':search'), {
     method: 'POST',
     body: JSON.stringify(buildSearchBody(args))
   })
@@ -231,7 +231,7 @@ export async function getWorkItem(
   for (const client of await getClients(accountId)) {
     await acquire()
     try {
-      const payload = await yunxiaoRequest<unknown>(
+      const payload = await yunxiaoRequest(
         client,
         workItemsPath(client, `/${encodeURIComponent(workItemId)}`)
       )
@@ -264,7 +264,7 @@ export async function getWorkItemFile(
   for (const client of await getClients(accountId)) {
     await acquire()
     try {
-      const payload = await yunxiaoRequest<unknown>(
+      const payload = await yunxiaoRequest(
         client,
         workItemsPath(
           client,
@@ -303,7 +303,7 @@ export async function getWorkItemComments(
   }
   await acquire()
   try {
-    const payload = await yunxiaoRequest<unknown>(
+    const payload = await yunxiaoRequest(
       client,
       workItemsPath(client, `/${encodeURIComponent(workItemId)}/comments`)
     )

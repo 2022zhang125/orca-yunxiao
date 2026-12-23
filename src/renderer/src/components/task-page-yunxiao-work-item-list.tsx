@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, ListChecks, Wrench, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { YunxiaoWorkItemRow } from '@/components/task-page-yunxiao-work-item-row'
 import {
@@ -142,10 +142,7 @@ function YunxiaoStatusGroupHeader({
       type="button"
       variant="ghost"
       {...props}
-      className={cn(
-        'h-9 flex-1 justify-start rounded-none px-2 text-left font-normal transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
-        className
-      )}
+      className={cn('h-9 flex-1 justify-start text-left', className)}
     >
       {open ? (
         <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
@@ -185,6 +182,7 @@ export function TaskPageYunxiaoWorkItemList({
   onViewFixWorkspace,
   statusDirection = 'asc'
 }: TaskPageYunxiaoWorkItemListProps): React.JSX.Element {
+  const t = useTranslate()
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   // Rows expand independently so two defects can be compared side by side.
   const [expandedRows, setExpandedRows] = useState<Set<string>>(() => new Set())
@@ -208,15 +206,10 @@ export function TaskPageYunxiaoWorkItemList({
     [allSelectable, checkedRows]
   )
 
-  // Why prune rather than only derive: a key left behind by a no-longer-fixable
-  // defect would silently re-arm if that defect reopened later.
-  useEffect(() => {
-    const selectableKeys = new Set(allSelectable.map(yunxiaoWorkItemRowKey))
-    setCheckedRows((current) => {
-      const next = new Set([...current].filter((key) => selectableKeys.has(key)))
-      return next.size === current.size ? current : next
-    })
-  }, [allSelectable])
+  // Forget closed defects so reopening one never silently selects it for a batch.
+  if (checkedWorkItems.length !== checkedRows.size) {
+    setCheckedRows(new Set(checkedWorkItems.map(yunxiaoWorkItemRowKey)))
+  }
 
   const toggleCheckedRow = useCallback((workItem: YunxiaoWorkItem) => {
     const key = yunxiaoWorkItemRowKey(workItem)
@@ -284,30 +277,25 @@ export function TaskPageYunxiaoWorkItemList({
         // stack below it by that exact offset, so a taller bar would hide them.
         <div className="sticky top-0 z-20 flex h-9 items-center gap-2 border-b border-border bg-background px-3">
           <span className="text-[12px] tabular-nums text-muted-foreground">
-            {translate('auto.components.TaskPage.yunxiao_batch_selected', '{{value0}} selected', {
+            {t('auto.components.TaskPage.yunxiao_batch_selected', '{{value0}} selected', {
               value0: checkedWorkItems.length
             })}
           </span>
-          <Button size="xs" onClick={submitBatchFix} className="gap-1.5">
+          <Button size="xs" onClick={submitBatchFix}>
             <Wrench className="size-3" />
-            {translate('auto.components.TaskPage.yunxiao_batch_fix_button', 'Fix selected')}
+            {t('auto.components.TaskPage.yunxiao_batch_fix_button', 'Fix selected')}
           </Button>
           {/* Widens a started selection to the whole list; the per-status boxes
               are how a selection starts, so this only shows once one exists. */}
           {checkedWorkItems.length < allSelectable.length ? (
-            <Button size="xs" variant="ghost" onClick={selectEveryRow} className="gap-1">
+            <Button size="xs" variant="ghost" onClick={selectEveryRow}>
               <ListChecks className="size-3" />
-              {translate('auto.components.TaskPage.yunxiao_batch_select_all', 'Select all')}
+              {t('auto.components.TaskPage.yunxiao_batch_select_all', 'Select all')}
             </Button>
           ) : null}
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => setCheckedRows(new Set())}
-            className="gap-1"
-          >
+          <Button size="xs" variant="ghost" onClick={() => setCheckedRows(new Set())}>
             <X className="size-3" />
-            {translate('auto.components.TaskPage.yunxiao_batch_clear', 'Clear')}
+            {t('auto.components.TaskPage.yunxiao_batch_clear', 'Clear')}
           </Button>
         </div>
       ) : null}
@@ -348,7 +336,7 @@ export function TaskPageYunxiaoWorkItemList({
                   <Checkbox
                     checked={sectionSelectionOf(section).checkedState}
                     onCheckedChange={() => toggleSectionSelection(section)}
-                    aria-label={translate(
+                    aria-label={t(
                       'auto.components.TaskPage.yunxiao_batch_select_group_aria',
                       'Select every fixable defect in {{value0}}',
                       { value0: section.label }
@@ -361,25 +349,27 @@ export function TaskPageYunxiaoWorkItemList({
                 <YunxiaoStatusGroupHeader open={open} section={section} />
               </CollapsibleTrigger>
             </div>
-            <CollapsibleContent className="collapsible-height-content divide-y divide-border/50">
-              {section.workItems.map((workItem) => (
-                <YunxiaoWorkItemRow
-                  key={yunxiaoWorkItemRowKey(workItem)}
-                  formatUpdatedAt={formatUpdatedAt}
-                  workItem={workItem}
-                  onFixWorkItem={onFixWorkItem}
-                  selected={isSelectedWorkItem(workItem, selectedWorkItem)}
-                  showOrganizationContext={showOrganizationContext}
-                  expanded={expandedRows.has(yunxiaoWorkItemRowKey(workItem))}
-                  onToggleExpanded={toggleExpandedRow}
-                  loadDetail={loadWorkItemDetail}
-                  resolveAttachment={resolveAttachment}
-                  checked={checkedRows.has(yunxiaoWorkItemRowKey(workItem))}
-                  onToggleChecked={toggleCheckedRow}
-                  fixWorktreeId={fixWorktreeIdBySerial.get(workItem.serialNumber) ?? null}
-                  onViewFixWorkspace={onViewFixWorkspace}
-                />
-              ))}
+            <CollapsibleContent animation="height">
+              <div className="divide-y divide-border/50">
+                {section.workItems.map((workItem) => (
+                  <YunxiaoWorkItemRow
+                    key={yunxiaoWorkItemRowKey(workItem)}
+                    formatUpdatedAt={formatUpdatedAt}
+                    workItem={workItem}
+                    onFixWorkItem={onFixWorkItem}
+                    selected={isSelectedWorkItem(workItem, selectedWorkItem)}
+                    showOrganizationContext={showOrganizationContext}
+                    expanded={expandedRows.has(yunxiaoWorkItemRowKey(workItem))}
+                    onToggleExpanded={toggleExpandedRow}
+                    loadDetail={loadWorkItemDetail}
+                    resolveAttachment={resolveAttachment}
+                    checked={checkedRows.has(yunxiaoWorkItemRowKey(workItem))}
+                    onToggleChecked={toggleCheckedRow}
+                    fixWorktreeId={fixWorktreeIdBySerial.get(workItem.serialNumber) ?? null}
+                    onViewFixWorkspace={onViewFixWorkspace}
+                  />
+                ))}
+              </div>
             </CollapsibleContent>
           </Collapsible>
         )

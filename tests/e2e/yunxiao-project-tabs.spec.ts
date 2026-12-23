@@ -1,6 +1,6 @@
-import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import { expect, type ElectronApplication, type Page } from '@stablyai/playwright-test'
 
-import { expect, test } from './helpers/orca-app'
+import { test } from './desktop/electron-fixtures/orca-app'
 
 const ACCOUNT = {
   id: 'yunxiao-account-a',

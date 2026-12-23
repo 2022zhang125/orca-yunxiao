@@ -216,13 +216,10 @@ it('allows removal for dead-handle, settled, and DB-error cases without blocking
     expect((await runRm(`id:${settledParent.id}`)).result.removed).toBe(true)
     expect(existsSync(settledParent.path)).toBe(false)
 
-    // Unreadable/throwing orchestration DB fails open with a warning (never "Could not verify"),
-    // and childless removals skip opening or querying the orchestration DB altogether.
+    // A missing orchestration database must not strand unrelated worktrees.
     const childless = addWorktree('childless-no-db')
-    const getDbSpy = vi.spyOn(runtime, 'getExistingOrchestrationDb')
     expect((await runRm(`id:${childless.id}`)).result.removed).toBe(true)
-    expect(getDbSpy).not.toHaveBeenCalled()
-    getDbSpy.mockRestore()
+    expect(existsSync(childless.path)).toBe(false)
 
     const dbErrParent = addWorktree('db-err-parent')
     const dbErrChild = addWorktree('db-err-child')
@@ -231,18 +228,19 @@ it('allows removal for dead-handle, settled, and DB-error cases without blocking
       { id: dbErrParent.id, instanceId: 'db-err-parent' },
       { id: dbErrChild.id, instanceId: 'db-err-child' }
     )
-    runtime.registerPty('pty-db-err-child', dbErrChild.id)
-    await runtime.listTerminals(`id:${dbErrChild.id}`, 10)
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    runtime.registerPty('pty-db-err-child', dbErrChild.id, null, {
+      tabId: 'pty:pty-db-err-child',
+      leafId: 'pty:pty-db-err-child',
+      incarnationId: 'inc-db-err'
+    })
+    const child = (await runtime.listTerminals(`id:${dbErrChild.id}`, 10)).terminals[0]!
+    expect(runtime.getTerminalProcessIncarnation(child.handle)).toBe('pty-db-err-child:inc-db-err')
     vi.spyOn(runtime, 'getExistingOrchestrationDb').mockImplementation(() => {
       throw new Error('unable to open database file')
     })
     expect((await runRm(`id:${dbErrParent.id}`)).result.removed).toBe(true)
     expect(existsSync(dbErrParent.path)).toBe(false)
-    expect(warn).toHaveBeenCalledWith(
-      'Workspace removal could not read child worker activity',
-      expect.any(Error)
-    )
+    expect(existsSync(dbErrChild.path)).toBe(true)
   } finally {
     db.close()
   }

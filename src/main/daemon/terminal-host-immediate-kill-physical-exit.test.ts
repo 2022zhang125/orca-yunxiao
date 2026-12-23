@@ -53,7 +53,7 @@ function createMockSubprocess(): MockSubprocess {
     get _onExitCb() {
       return onExitCb
     }
-  } as MockSubprocess
+  }
 }
 
 describe('TerminalHost immediate kill physical exit', () => {
@@ -68,10 +68,10 @@ describe('TerminalHost immediate kill physical exit', () => {
     // timeout here would otherwise read as an already-reaped child.
     isProcessAliveMock.mockReturnValue(true)
     clientExitCodes = []
-    const spawnFn = ((): SubprocessHandle => {
+    const spawnFn: MockSpawnFn = (): SubprocessHandle => {
       lastSubprocess = createMockSubprocess()
       return lastSubprocess
-    }) as MockSpawnFn
+    }
     host = new TerminalHost({ spawnSubprocess: spawnFn })
   })
 

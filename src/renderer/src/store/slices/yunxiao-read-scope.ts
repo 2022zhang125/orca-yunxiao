@@ -1,13 +1,17 @@
-import type { AppState } from '../types'
+import { taskSourceRuntimeTarget } from '@/lib/work-items/task-source-runtime-target'
+import {
+  runtimeTargetForOwnerEnvironment,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
+import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   YunxiaoAccountSelection,
   YunxiaoConnectionStatus
 } from '../../../../shared/yunxiao-types'
 import type { CacheEntry } from '../github/cache/cache-model'
-import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
+import { getEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import {
   getTaskSourceCacheScope,
-  getTaskSourceRuntimeSettings,
   type TaskSourceContext
 } from '../../../../shared/work-items/task-source-context'
 
@@ -23,7 +27,7 @@ export type InflightYunxiaoReadRequest<T> = {
 }
 
 export type YunxiaoReadScope = {
-  settings: AppState['settings'] | TaskSourceContext | null
+  target: RuntimeClientTarget
   contextKey: string
   cachePrefix: string | null
   explicitSource: boolean
@@ -98,40 +102,41 @@ export function isCurrentYunxiaoStatusRead(generation: number): boolean {
 
 export function isCurrentYunxiaoRuntimeContext(
   contextKey: string,
-  settings: AppState['settings']
+  environmentId: string | null
 ): boolean {
-  return getProviderRuntimeContextKey(settings) === contextKey
+  return getEnvironmentRuntimeContextKey(environmentId) === contextKey
 }
 
 export function canWriteYunxiaoReadResult(
   contextKey: string,
   requestMutationGeneration: number,
-  settings: AppState['settings'],
+  environmentId: string | null,
   explicitSource = false
 ): boolean {
   return (
     requestMutationGeneration === mutationGeneration &&
-    (explicitSource || isCurrentYunxiaoRuntimeContext(contextKey, settings))
+    (explicitSource || isCurrentYunxiaoRuntimeContext(contextKey, environmentId))
   )
 }
 
 export function getYunxiaoReadScope(
-  settings: AppState['settings'],
+  environmentId: string | null,
   sourceContext?: TaskSourceContext | null
 ): YunxiaoReadScope {
   if (!sourceContext) {
     return {
-      settings,
-      contextKey: getProviderRuntimeContextKey(settings),
+      target: runtimeTargetForOwnerEnvironment(environmentId),
+      contextKey: getEnvironmentRuntimeContextKey(environmentId),
       cachePrefix: null,
       explicitSource: false
     }
   }
-  const runtimeSettings = getTaskSourceRuntimeSettings(sourceContext)
+  const target = taskSourceRuntimeTarget(sourceContext)
+  const cachePrefix = getTaskSourceCacheScope(sourceContext)
   return {
-    settings: sourceContext,
-    contextKey: `${getProviderRuntimeContextKey(runtimeSettings)}::${getTaskSourceCacheScope(sourceContext)}`,
-    cachePrefix: getTaskSourceCacheScope(sourceContext),
+    target,
+    contextKey: `${getEnvironmentRuntimeContextKey(runtimeTargetEnvironmentId(target))}::${cachePrefix}`,
+    cachePrefix,
     explicitSource: true
   }
 }

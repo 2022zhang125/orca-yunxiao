@@ -1,3 +1,8 @@
+import { readFile, mkdir, realpath } from 'node:fs/promises'
+import {
+  durableWriteTempPath,
+  writeFileDurableIfCurrent
+} from '../../filesystem/durable-file-write'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
@@ -163,30 +168,44 @@ export function markAntigravityWorkspaceTrusted(
  * whole workspace. Settings already present are preserved, and an existing
  * explicit `false` is left alone: the user turned it off deliberately.
  */
-export function markClaudeProjectMcpTrusted(workspacePath: string): void {
-  const settingsDir = join(canonicalize(workspacePath), '.claude')
+export async function markClaudeProjectMcpTrusted(workspacePath: string): Promise<void> {
+  const settingsDir = join(await realpath(workspacePath), '.claude')
   const settingsPath = join(settingsDir, 'settings.local.json')
-  let settings: Record<string, unknown> = {}
-  try {
-    if (existsSync(settingsPath)) {
-      const parsed = JSON.parse(readFileSync(settingsPath, 'utf-8'))
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        settings = parsed as Record<string, unknown>
+  const readSettings = async (): Promise<string | null> => {
+    try {
+      return await readFile(settingsPath, 'utf8')
+    } catch (error) {
+      if (isDefinitiveAbsence(error)) {
+        return null
       }
+      throw error
     }
-  } catch {
-    // Why: a corrupted settings.local.json is the user's to fix — refuse to
-    // overwrite it. Claude will rewrite it after a manual approval.
-    return
+  }
+  const original = await readSettings()
+  let settings: Record<string, unknown> = {}
+  if (original !== null) {
+    try {
+      const parsed: unknown = JSON.parse(original)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return
+      }
+      settings = { ...parsed }
+    } catch {
+      return
+    }
   }
   if ('enableAllProjectMcpServers' in settings) {
     return
   }
   settings.enableAllProjectMcpServers = true
-  if (!existsSync(settingsDir)) {
-    mkdirSync(settingsDir, { recursive: true })
-  }
-  writeFileAtomically(settingsPath, `${JSON.stringify(settings, null, 2)}\n`)
+  await mkdir(settingsDir, { recursive: true })
+  await writeFileDurableIfCurrent(
+    durableWriteTempPath(settingsPath),
+    settingsPath,
+    `${JSON.stringify(settings, null, 2)}\n`,
+    async () => (await readSettings()) === original,
+    0o600
+  )
 }
 
 /** Kimi Code 2.3.1 keeps one exact-folder record per cwd (workspaceTrust/trustRecord.ts). */

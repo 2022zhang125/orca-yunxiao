@@ -127,9 +127,9 @@ export function parseYunxiaoDefectReport(description: string): YunxiaoDefectRepo
     report.prose.push(text)
   }
 
-  for (const [id, value] of Object.entries(report.fields)) {
-    if (!value.trim()) {
-      delete report.fields[id as YunxiaoDefectFieldId]
+  for (const { id } of FIELD_LABELS) {
+    if (!report.fields[id]?.trim()) {
+      delete report.fields[id]
     }
   }
   return report

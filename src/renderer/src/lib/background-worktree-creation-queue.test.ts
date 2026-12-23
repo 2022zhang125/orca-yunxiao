@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PendingWorktreeCreation } from '@/lib/workspace/creation/pending-worktree-creation'
 
+const pendingWorktreeCreations: Record<string, Partial<PendingWorktreeCreation>> = {}
 const store = {
-  pendingWorktreeCreations: {} as Record<string, Partial<PendingWorktreeCreation>>,
+  pendingWorktreeCreations,
   updatePendingWorktreeCreation: vi.fn(
     (creationId: string, patch: Partial<PendingWorktreeCreation>) => {
       const entry = store.pendingWorktreeCreations[creationId]

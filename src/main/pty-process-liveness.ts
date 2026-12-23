@@ -17,6 +17,6 @@ export function isProcessAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (error) {
-    return (error as NodeJS.ErrnoException | null)?.code !== 'ESRCH'
+    return !(error && typeof error === 'object' && 'code' in error && error.code === 'ESRCH')
   }
 }

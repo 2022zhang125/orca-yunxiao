@@ -32,9 +32,7 @@ export abstract class OrcaRuntimeWithCreateManagedWorktree extends OrcaRuntimeWi
   /** Overridden by OrcaRuntimeWithWindowOwnership to place newly created/re-created worktrees before terminals bind. */
   protected async noteWorkspaceCreated(_worktree: Worktree): Promise<void> {}
 
-  async createManagedWorktree(
-    args: RuntimeManagedWorktreeCreateArgs
-  ): Promise<CreateWorktreeResult> {
+  async createManagedWorktree(args: RuntimeManagedWorktreeCreateArgs) {
     // Re-arm a consumed checkout after terminal startup, including failed creates.
     const rearm: PreparationRearmHolder = { fire: () => {} }
     try {

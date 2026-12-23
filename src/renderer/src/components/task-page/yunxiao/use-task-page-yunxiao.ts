@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useYunxiaoFixWorktrees } from '@/hooks/use-yunxiao-fix-worktrees'
@@ -11,7 +11,9 @@ import {
   getLinkedWorkItemSuggestedName,
   getLinkedWorkItemWorkspaceName
 } from '../../../../../shared/workspace/naming/workspace-name'
-import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
+import { useEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { runBackgroundWorktreeCreation } from '@/lib/workspace/creation/worktree-creation-flow'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import {
@@ -20,12 +22,12 @@ import {
 } from '@/lib/yunxiao-fix-workspace-request'
 import { yunxiaoGetWorkItemFile } from '@/runtime/runtime-yunxiao-client'
 import { useAppStore } from '@/store'
-import { getSettingsFocusedExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import {
-  getTaskSourceRuntimeSettings,
-  normalizeTaskSourceContext
-} from '../../../../../shared/work-items/task-source-context'
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { isGitRepoKind } from '../../../../../shared/repository/repo-kind'
+import { normalizeTaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 import type { YunxiaoWorkItem, YunxiaoWorkItemFile } from '../../../../../shared/yunxiao-types'
 import { useYunxiaoProjectWorkItems } from './use-yunxiao-project-work-items'
 
@@ -57,33 +59,33 @@ function selectFixRepo() {
 }
 
 export function useTaskPageYunxiao() {
-  const settings = useAppStore((state) => state.settings)
-  const repos = useAppStore((state) => state.repos)
-  const openModal = useAppStore((state) => state.openModal)
+  const environmentId = useAppStoreKey('yunxiaoEnvironmentId')
+  const repos = useAppStoreKey('repos')
+  const openModal = appStoreActions.openModal
   const fixWorktrees = useYunxiaoFixWorktrees()
-  const yunxiaoStatus = useAppStore((state) => state.yunxiaoStatus)
-  const yunxiaoStatusChecked = useAppStore((state) => state.yunxiaoStatusChecked)
-  const yunxiaoStatusContextKey = useAppStore((state) => state.yunxiaoStatusContextKey)
-  const checkYunxiaoConnection = useAppStore((state) => state.checkYunxiaoConnection)
-  const fetchYunxiaoWorkItem = useAppStore((state) => state.fetchYunxiaoWorkItem)
-  const listRefreshNonce = useAppStore((state) => state.yunxiaoListRefreshNonce)
+  const yunxiaoStatus = useAppStoreKey('yunxiaoStatus')
+  const yunxiaoStatusChecked = useAppStoreKey('yunxiaoStatusChecked')
+  const yunxiaoStatusContextKey = useAppStoreKey('yunxiaoStatusContextKey')
+  const fetchYunxiaoWorkItem = appStoreActions.fetchYunxiaoWorkItem
+  const listRefreshNonce = useAppStoreKey('yunxiaoListRefreshNonce')
   const [connectOpen, setConnectOpen] = useState(false)
 
-  const providerRuntimeContextKey = getProviderRuntimeContextKey(settings)
+  const providerRuntimeContextKey = useEnvironmentRuntimeContextKey(environmentId)
   const statusCurrent = yunxiaoStatusContextKey === providerRuntimeContextKey
   const statusReady = statusCurrent && yunxiaoStatusChecked
   const connected = statusCurrent && yunxiaoStatus.connected
   const selectedAccountId = yunxiaoStatus.selectedAccountId ?? yunxiaoStatus.activeAccountId ?? null
 
   const sourceContext = useMemo(() => {
+    const hostId = environmentId ? toRuntimeExecutionHostId(environmentId) : LOCAL_EXECUTION_HOST_ID
     const firstRepoContext = repos
       .filter((repo) => isGitRepoKind(repo))
       .map((repo) => getTaskPageRepoSourceContext(repo, 'github'))
-      .find((context) => context !== null)
+      .find((context) => context?.hostId === hostId)
     return normalizeTaskSourceContext({
       provider: 'yunxiao',
       projectId: firstRepoContext?.projectId ?? 'account-backed-task-source',
-      hostId: getSettingsFocusedExecutionHostId(settings),
+      hostId: hostId,
       providerIdentity: {
         provider: 'yunxiao',
         accountId: selectedAccountId === 'all' ? null : selectedAccountId,
@@ -92,7 +94,7 @@ export function useTaskPageYunxiao() {
       },
       accountLabel: yunxiaoStatus.viewer?.organizationName ?? null
     })
-  }, [repos, selectedAccountId, settings, yunxiaoStatus.viewer])
+  }, [repos, selectedAccountId, environmentId, yunxiaoStatus.viewer])
 
   const projectWorkItems = useYunxiaoProjectWorkItems({
     connected,
@@ -110,12 +112,6 @@ export function useTaskPageYunxiao() {
     }
     return result
   }, [fixWorktrees])
-
-  useEffect(() => {
-    if (!statusReady) {
-      void checkYunxiaoConnection()
-    }
-  }, [checkYunxiaoConnection, statusReady])
 
   const openComposer = useCallback(
     (workItem: YunxiaoWorkItem): void => {
@@ -219,7 +215,7 @@ export function useTaskPageYunxiao() {
         return Promise.resolve({ id: attachment.src, name: attachment.name, url: attachment.src })
       }
       return yunxiaoGetWorkItemFile(
-        getTaskSourceRuntimeSettings(sourceContext),
+        sourceContext,
         workItem.id,
         attachment.fileId,
         workItem.accountId ?? null

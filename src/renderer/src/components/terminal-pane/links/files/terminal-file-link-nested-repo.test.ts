@@ -192,23 +192,24 @@ it.each([
   }
 )
 
-it('asks an aged missing .git again only alongside a header re-check', async () => {
+it('discovers a new nested repository on a missing header re-check', async () => {
+  const nested = join(app, 'src')
+  const marker = join(nested, '.git')
+  const host = { cwd: nested, worktreeId, worktreePath: app }
   const rows = ['+++ b/src/app.ts', '+++ b/src/missing.ts']
-  const { provider, deps } = await hoverablePane(join(app, 'src'), rows)
+  const { provider, deps } = await hoverablePane(nested, rows)
   await hover(provider, 1)
   await hover(provider, 2)
   agePathAnswers(deps.pathExistsCache)
-  const marker = join(app, 'src', '.git')
-  pathsExist.mockClear()
-  // The header was found from the workspace root, so its re-hover leaves the `.git` answer as is.
-  expect(await hover(provider, 1)).toHaveLength(1)
-  expect(pathsExist.mock.calls.flatMap(([paths]) => paths)).not.toContain(marker)
-  pathsExist.mockClear()
-  await hover(provider, 2)
-  expect(pathsExist.mock.calls).toHaveLength(1)
-  expect(pathsExist.mock.calls[0][0]).toEqual(
-    expect.arrayContaining([marker, join(app, 'src', 'missing.ts')])
-  )
+  mkdirSync(marker)
+  try {
+    expect(await hover(provider, 1)).toHaveLength(1)
+    expect(repoRootFileLinkHost(host, deps.pathExistsCache)?.cwd).toBe(app)
+    await hover(provider, 2)
+    expect(repoRootFileLinkHost(host, deps.pathExistsCache)?.cwd).toBe(nested)
+  } finally {
+    rmSync(marker, { recursive: true, force: true })
+  }
 })
 
 it('click reuses an expired .git marker until hover re-probes it as removed', async () => {

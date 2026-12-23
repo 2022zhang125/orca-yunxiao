@@ -4,13 +4,10 @@ import { YunxiaoConnectDialog } from '@/components/yunxiao-connect-dialog'
 import { YunxiaoIcon } from '@/components/icons/YunxiaoIcon'
 import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
-import {
-  getProviderRuntimeContextKey,
-  hasRemoteProviderRuntime
-} from '@/runtime/hosts/observations/provider-runtime-context'
+import { useEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { isSameHost } from '../integrations/task-trackers/integration-card-connection'
 import type { SettingsHostScope } from './host-scope/settings-host-scope'
 import {
@@ -20,7 +17,7 @@ import {
 import { useIntegrationSubordinateRowClass } from '../integrations/presentation/integration-card-presentation'
 import { useProviderAccountScope } from '../provider-accounts/use-provider-host-scope'
 import { ProviderHostScopeControl } from '../provider-accounts/ProviderHostScopeControl'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 type VerificationResult = { state: 'ok' | 'error'; error?: string }
 
@@ -29,13 +26,14 @@ export function YunxiaoIntegrationCard({
 }: {
   hostScope: SettingsHostScope
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const yunxiaoStatus = useAppStoreKey('yunxiaoStatus')
   const yunxiaoStatusChecked = useAppStoreKey('yunxiaoStatusChecked')
   const yunxiaoStatusContextKey = useAppStoreKey('yunxiaoStatusContextKey')
   const checkYunxiaoConnection = appStoreActions.checkYunxiaoConnection
   const disconnectYunxiao = appStoreActions.disconnectYunxiao
   const testYunxiaoConnection = appStoreActions.testYunxiaoConnection
-  const settings = useAppStoreKey('settings')
+  const environmentId = useAppStoreKey('yunxiaoEnvironmentId')
   const mountedRef = useMountedRef()
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -44,22 +42,23 @@ export function YunxiaoIntegrationCard({
     Record<string, VerificationResult>
   >({})
 
-  const contextMatches = yunxiaoStatusContextKey === getProviderRuntimeContextKey(settings)
+  const contextMatches = yunxiaoStatusContextKey === useEnvironmentRuntimeContextKey(environmentId)
   const checking = !contextMatches || !yunxiaoStatusChecked
   const connected = contextMatches && yunxiaoStatus.connected
   const accounts = yunxiaoStatus.accounts ?? []
   const accountCount = accounts.length || (connected ? 1 : 0)
-  const target = defaultScopeHost(settings)
+  const target = runtimeTargetForOwnerEnvironment(environmentId)
   const accountScope = useProviderAccountScope(target)
-  const credentialCopy = hasRemoteProviderRuntime(settings)
-    ? translate(
-        'auto.components.settings.yunxiao.integration.card.credentials_remote',
-        'Connect a 云效 organization with a personal access token. Credentials are sent to the selected remote runtime and stored there with runtime-supported encryption.'
-      )
-    : translate(
-        'auto.components.settings.yunxiao.integration.card.credentials_local',
-        'Connect a 云效 organization with a personal access token. Credentials are stored locally and encrypted when local runtime storage supports it.'
-      )
+  const credentialCopy =
+    environmentId !== null
+      ? t(
+          'auto.components.settings.yunxiao.integration.card.credentials_remote',
+          'Connect a 云效 organization with a personal access token. Credentials are sent to the selected remote runtime and stored there with runtime-supported encryption.'
+        )
+      : t(
+          'auto.components.settings.yunxiao.integration.card.credentials_local',
+          'Connect a 云效 organization with a personal access token. Credentials are stored locally and encrypted when local runtime storage supports it.'
+        )
   const subordinateRowClass = useIntegrationSubordinateRowClass('flex items-center gap-3')
   const accountScopeRowClass = useIntegrationSubordinateRowClass('text-xs')
 
@@ -98,17 +97,17 @@ export function YunxiaoIntegrationCard({
       name="云效"
       description={
         connected
-          ? translate(
+          ? t(
               'auto.components.settings.yunxiao.integration.card.connected_count',
               '{{value0}} organization{{value1}} connected',
               { value0: accountCount, value1: accountCount === 1 ? '' : 's' }
             )
           : checking
-            ? translate(
+            ? t(
                 'auto.components.settings.yunxiao.integration.card.checking',
                 'Checking 云效 access before showing setup actions.'
               )
-            : translate(
+            : t(
                 'auto.components.settings.yunxiao.integration.card.idle',
                 'Browse, create, and start work from 云效 work items.'
               )
@@ -124,22 +123,19 @@ export function YunxiaoIntegrationCard({
             onClick={() => setDialogOpen(true)}
           >
             {connected
-              ? translate(
+              ? t(
                   'auto.components.settings.yunxiao.integration.card.add_org',
                   'Add 云效 organization'
                 )
-              : translate(
-                  'auto.components.settings.yunxiao.integration.card.connect',
-                  'Connect 云效'
-                )}
+              : t('auto.components.settings.yunxiao.integration.card.connect', 'Connect 云效')}
           </Button>
         ) : null
       }
     >
       <IntegrationCardDetails>
         <ProviderHostScopeControl
-          labelPrefix={translate(
-            'auto.components.settings.task.tracker.integration.cards.account_scope_prefix',
+          labelPrefix={t(
+            'auto.components.settings.bitbucket.integration.card.account_scope_prefix',
             'Account scope'
           )}
           scope={accountScope}
@@ -164,7 +160,7 @@ export function YunxiaoIntegrationCard({
                   {testResult?.state === 'ok' ? (
                     <span className="flex shrink-0 items-center gap-1 text-xs text-status-success">
                       <CheckCircle2 className="size-3.5" />
-                      {translate(
+                      {t(
                         'auto.components.settings.task.tracker.integration.cards.a2c0015fb8',
                         'Verified'
                       )}
@@ -185,13 +181,13 @@ export function YunxiaoIntegrationCard({
                     {testing ? (
                       <>
                         <LoaderCircle className="size-3.5 mr-1.5 animate-spin" />
-                        {translate(
+                        {t(
                           'auto.components.settings.task.tracker.integration.cards.3e7c10d286',
                           'Testing...'
                         )}
                       </>
                     ) : (
-                      translate(
+                      t(
                         'auto.components.settings.task.tracker.integration.cards.c24e56c532',
                         'Test'
                       )
@@ -199,7 +195,7 @@ export function YunxiaoIntegrationCard({
                   </Button>
                   <button
                     onClick={() => void handleDisconnect(account.id)}
-                    aria-label={translate(
+                    aria-label={t(
                       'auto.components.settings.task.tracker.integration.cards.dd3529015d',
                       'Disconnect {{value0}}',
                       { value0: account.organizationName }
@@ -212,7 +208,7 @@ export function YunxiaoIntegrationCard({
               )
             })}
             <p className="text-[11px] text-muted-foreground/70">
-              {translate(
+              {t(
                 'auto.components.settings.yunxiao.integration.card.token_scope_note',
                 'Each connected 云效 organization has one token stored by the active runtime.'
               )}
@@ -221,20 +217,20 @@ export function YunxiaoIntegrationCard({
         ) : connected ? (
           <>
             <p className="text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.settings.yunxiao.integration.card.stale_hint',
                 '云效 is connected for this runtime. Re-check if the connected organization list looks stale.'
               )}
             </p>
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => void checkYunxiaoConnection()}>
-                {translate(
+                {t(
                   'auto.components.settings.task.tracker.integration.cards.c90f2ef419',
                   'Re-check'
                 )}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => void handleDisconnect()}>
-                {translate(
+                {t(
                   'auto.components.settings.task.tracker.integration.cards.disconnect_all',
                   'Disconnect'
                 )}
@@ -245,10 +241,7 @@ export function YunxiaoIntegrationCard({
           <>
             <p className="text-xs text-muted-foreground">{credentialCopy}</p>
             <Button variant="ghost" size="sm" onClick={() => void checkYunxiaoConnection()}>
-              {translate(
-                'auto.components.settings.task.tracker.integration.cards.c90f2ef419',
-                'Re-check'
-              )}
+              {t('auto.components.settings.task.tracker.integration.cards.c90f2ef419', 'Re-check')}
             </Button>
           </>
         ) : null}

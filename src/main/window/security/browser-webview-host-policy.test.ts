@@ -31,12 +31,12 @@ it('isolates browser guests from the privileged preload and host arguments', () 
   }
   try {
     const event = {
+      defaultPrevented: false,
       preventDefault: () => {
         throw new Error('Blank guest denied')
       }
     }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the attach policy can only prevent this event.
-    policy.willAttach(event as Electron.Event, prefs, params)
+    policy.willAttach(event, prefs, params)
     expect(params.preload).toBeUndefined()
     expect(prefs).toMatchObject({
       sandbox: true,

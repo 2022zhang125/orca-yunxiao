@@ -1,3 +1,4 @@
+import { isYunxiaoRecord } from './yunxiao-record'
 import {
   YUNXIAO_WEB_BASE_URL,
   type YunxiaoLabel,
@@ -14,7 +15,7 @@ import { unwrapWorkItemDescription } from './work-item-description'
 export type RawRecord = Record<string, unknown>
 
 export function asRecord(value: unknown): RawRecord | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as RawRecord) : null
+  return isYunxiaoRecord(value) ? value : null
 }
 
 // Why: 云效 spells the same concept differently across endpoints (id vs

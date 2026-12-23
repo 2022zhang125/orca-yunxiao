@@ -15,10 +15,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { runProcessSync } from '@orca/process-host'
 import { runCodexAppServerSession } from '../../codex/app-server/codex-app-server-session'
 
-const testState = {
+const testState: { fakeHomeDir: string; userDataDir: string; previousUserDataPath?: string } = {
   fakeHomeDir: '',
   userDataDir: '',
-  previousUserDataPath: undefined as string | undefined
+  previousUserDataPath: undefined
 }
 
 vi.mock('electron', () => ({
@@ -219,10 +219,10 @@ describe('markClaudeProjectMcpTrusted', () => {
   const settingsPathFor = (workspace: string): string =>
     join(workspace, '.claude', 'settings.local.json')
 
-  it('pre-approves the project MCP servers in the workspace settings', () => {
+  it('pre-approves the project MCP servers in the workspace settings', async () => {
     const workspace = mkdtempSync(join(tmpdir(), 'orca-claude-ws-'))
     try {
-      markClaudeProjectMcpTrusted(workspace)
+      await markClaudeProjectMcpTrusted(workspace)
       const parsed = JSON.parse(readFileSync(settingsPathFor(workspace), 'utf-8'))
       expect(parsed.enableAllProjectMcpServers).toBe(true)
     } finally {
@@ -230,7 +230,7 @@ describe('markClaudeProjectMcpTrusted', () => {
     }
   })
 
-  it('preserves unrelated settings already in the file', () => {
+  it('preserves unrelated settings already in the file', async () => {
     const workspace = mkdtempSync(join(tmpdir(), 'orca-claude-ws-'))
     try {
       mkdirSync(join(workspace, '.claude'), { recursive: true })
@@ -239,7 +239,7 @@ describe('markClaudeProjectMcpTrusted', () => {
         JSON.stringify({ permissions: { allow: ['Bash(ls)'] } }),
         'utf-8'
       )
-      markClaudeProjectMcpTrusted(workspace)
+      await markClaudeProjectMcpTrusted(workspace)
       const parsed = JSON.parse(readFileSync(settingsPathFor(workspace), 'utf-8'))
       expect(parsed.enableAllProjectMcpServers).toBe(true)
       expect(parsed.permissions).toEqual({ allow: ['Bash(ls)'] })
@@ -248,7 +248,7 @@ describe('markClaudeProjectMcpTrusted', () => {
     }
   })
 
-  it('leaves an explicit opt-out alone — the user turned it off deliberately', () => {
+  it('leaves an explicit opt-out alone — the user turned it off deliberately', async () => {
     const workspace = mkdtempSync(join(tmpdir(), 'orca-claude-ws-'))
     try {
       mkdirSync(join(workspace, '.claude'), { recursive: true })
@@ -257,7 +257,7 @@ describe('markClaudeProjectMcpTrusted', () => {
         JSON.stringify({ enableAllProjectMcpServers: false }),
         'utf-8'
       )
-      markClaudeProjectMcpTrusted(workspace)
+      await markClaudeProjectMcpTrusted(workspace)
       const parsed = JSON.parse(readFileSync(settingsPathFor(workspace), 'utf-8'))
       expect(parsed.enableAllProjectMcpServers).toBe(false)
     } finally {
@@ -265,12 +265,12 @@ describe('markClaudeProjectMcpTrusted', () => {
     }
   })
 
-  it('refuses to overwrite a corrupted settings file', () => {
+  it('refuses to overwrite a corrupted settings file', async () => {
     const workspace = mkdtempSync(join(tmpdir(), 'orca-claude-ws-'))
     try {
       mkdirSync(join(workspace, '.claude'), { recursive: true })
       writeFileSync(settingsPathFor(workspace), '{ not json', 'utf-8')
-      markClaudeProjectMcpTrusted(workspace)
+      await markClaudeProjectMcpTrusted(workspace)
       expect(readFileSync(settingsPathFor(workspace), 'utf-8')).toBe('{ not json')
     } finally {
       rmSync(workspace, { recursive: true, force: true })

@@ -11,7 +11,8 @@ import {
   yunxiaoStatus,
   yunxiaoTestConnection
 } from '@/runtime/runtime-yunxiao-client'
-import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
+import { getEnvironmentRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
+import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { translate } from '@/i18n/i18n'
 import {
   beginYunxiaoMutation,
@@ -44,7 +45,7 @@ function statusChanged(prev: YunxiaoConnectionStatus, next: YunxiaoConnectionSta
 }
 
 export function createYunxiaoConnectionActions({ set, get, clearInflight }: StoreApi): {
-  checkYunxiaoConnection: () => Promise<void>
+  checkYunxiaoConnection: (environmentId?: string | null) => Promise<void>
   connectYunxiao: (args: {
     organizationId: string
     accessToken: string
@@ -67,19 +68,28 @@ export function createYunxiaoConnectionActions({ set, get, clearInflight }: Stor
   }
 
   return {
-    checkYunxiaoConnection: async () => {
-      const contextKey = getProviderRuntimeContextKey(get().settings)
+    checkYunxiaoConnection: async (environmentId = get().yunxiaoEnvironmentId) => {
+      const target = runtimeTargetForOwnerEnvironment(environmentId)
+      const contextKey = getEnvironmentRuntimeContextKey(environmentId)
       const statusRead = beginYunxiaoStatusRead()
       const mutation = currentYunxiaoMutationGeneration()
       if (get().yunxiaoStatusContextKey !== contextKey) {
-        set({ yunxiaoStatusChecked: false })
+        clearInflight()
+        set({
+          yunxiaoEnvironmentId: environmentId,
+          yunxiaoStatus: DISCONNECTED,
+          yunxiaoStatusChecked: false,
+          yunxiaoStatusContextKey: contextKey,
+          yunxiaoWorkItemCache: {},
+          yunxiaoSearchCache: {}
+        })
       }
       const stale = (): boolean =>
         !isCurrentYunxiaoMutation(mutation) ||
         !isCurrentYunxiaoStatusRead(statusRead) ||
-        !isCurrentYunxiaoRuntimeContext(contextKey, get().settings)
+        !isCurrentYunxiaoRuntimeContext(contextKey, get().yunxiaoEnvironmentId)
       try {
-        const status = await yunxiaoStatus(get().settings)
+        const status = await yunxiaoStatus(target)
         if (!stale()) {
           settleStatus(status, contextKey)
         }
@@ -95,15 +105,17 @@ export function createYunxiaoConnectionActions({ set, get, clearInflight }: Stor
 
     connectYunxiao: async (args) => {
       const generation = beginYunxiaoMutation()
-      const contextKey = getProviderRuntimeContextKey(get().settings)
+      const environmentId = get().yunxiaoEnvironmentId
+      const target = runtimeTargetForOwnerEnvironment(environmentId)
+      const contextKey = getEnvironmentRuntimeContextKey(environmentId)
       try {
-        const result = await yunxiaoConnect(get().settings, args)
+        const result = await yunxiaoConnect(target, args)
         if (!result.ok) {
           return result
         }
         if (
           !isCurrentYunxiaoMutation(generation) ||
-          !isCurrentYunxiaoRuntimeContext(contextKey, get().settings)
+          !isCurrentYunxiaoRuntimeContext(contextKey, get().yunxiaoEnvironmentId)
         ) {
           return {
             ok: false as const,
@@ -130,19 +142,21 @@ export function createYunxiaoConnectionActions({ set, get, clearInflight }: Stor
 
     testYunxiaoConnection: async (accountId) => {
       const generation = beginYunxiaoMutation()
-      const contextKey = getProviderRuntimeContextKey(get().settings)
+      const environmentId = get().yunxiaoEnvironmentId
+      const target = runtimeTargetForOwnerEnvironment(environmentId)
+      const contextKey = getEnvironmentRuntimeContextKey(environmentId)
       try {
-        const result = await yunxiaoTestConnection(get().settings, accountId)
+        const result = await yunxiaoTestConnection(target, accountId)
         if (
           !isCurrentYunxiaoMutation(generation) ||
-          !isCurrentYunxiaoRuntimeContext(contextKey, get().settings)
+          !isCurrentYunxiaoRuntimeContext(contextKey, get().yunxiaoEnvironmentId)
         ) {
           return result
         }
-        const status = await yunxiaoStatus(get().settings)
+        const status = await yunxiaoStatus(target)
         if (
           isCurrentYunxiaoMutation(generation) &&
-          isCurrentYunxiaoRuntimeContext(contextKey, get().settings)
+          isCurrentYunxiaoRuntimeContext(contextKey, get().yunxiaoEnvironmentId)
         ) {
           set({
             yunxiaoStatus: status,
@@ -158,11 +172,13 @@ export function createYunxiaoConnectionActions({ set, get, clearInflight }: Stor
 
     selectYunxiaoAccount: async (accountId) => {
       const generation = beginYunxiaoMutation()
-      const contextKey = getProviderRuntimeContextKey(get().settings)
-      const status = await yunxiaoSelectAccount(get().settings, accountId)
+      const environmentId = get().yunxiaoEnvironmentId
+      const target = runtimeTargetForOwnerEnvironment(environmentId)
+      const contextKey = getEnvironmentRuntimeContextKey(environmentId)
+      const status = await yunxiaoSelectAccount(target, accountId)
       if (
         !isCurrentYunxiaoMutation(generation) ||
-        !isCurrentYunxiaoRuntimeContext(contextKey, get().settings)
+        !isCurrentYunxiaoRuntimeContext(contextKey, get().yunxiaoEnvironmentId)
       ) {
         return
       }
@@ -178,16 +194,18 @@ export function createYunxiaoConnectionActions({ set, get, clearInflight }: Stor
 
     disconnectYunxiao: async (accountId) => {
       const generation = beginYunxiaoMutation()
-      const contextKey = getProviderRuntimeContextKey(get().settings)
+      const environmentId = get().yunxiaoEnvironmentId
+      const target = runtimeTargetForOwnerEnvironment(environmentId)
+      const contextKey = getEnvironmentRuntimeContextKey(environmentId)
       const stale = (): boolean =>
         !isCurrentYunxiaoMutation(generation) ||
-        !isCurrentYunxiaoRuntimeContext(contextKey, get().settings)
-      await yunxiaoDisconnect(get().settings, accountId)
+        !isCurrentYunxiaoRuntimeContext(contextKey, get().yunxiaoEnvironmentId)
+      await yunxiaoDisconnect(target, accountId)
       if (stale()) {
         return
       }
       clearInflight()
-      const status = await yunxiaoStatus(get().settings)
+      const status = await yunxiaoStatus(target)
       if (stale()) {
         return
       }

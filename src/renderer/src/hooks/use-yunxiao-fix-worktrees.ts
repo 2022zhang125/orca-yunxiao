@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { indexFixWorktreesByWorkItem } from '@/components/task-page-yunxiao-fix-progress'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { folderWorkspaceToWorktree } from '../../../shared/folder-workspaces/folder-workspace-worktree'
 
 export function useYunxiaoFixWorktrees() {
-  const worktreesByRepo = useAppStore((state) => state.worktreesByRepo)
-  const folderWorkspaces = useAppStore((state) => state.folderWorkspaces)
+  const worktreesByRepo = useAppStoreKey('worktreesByRepo')
+  const folderWorkspaces = useAppStoreKey('folderWorkspaces')
   return useMemo(
     () =>
       indexFixWorktreesByWorkItem([

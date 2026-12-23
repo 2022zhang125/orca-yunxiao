@@ -11,24 +11,37 @@ import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 
+function useProviderEnvironmentId(): string | null {
+  return useAppStoreKey(
+    'settings',
+    (settings) => settings?.activeRuntimeEnvironmentId?.trim() || null
+  )
+}
+
+export function useYunxiaoConnectionRefresh(): void {
+  const environmentId = useProviderEnvironmentId()
+  const contextKey = useEnvironmentRuntimeContextKey(environmentId)
+  const checked = useAppStoreKey('yunxiaoStatusChecked')
+  const checkedContext = useAppStoreKey('yunxiaoStatusContextKey')
+  useEffect(() => {
+    if (!checked || checkedContext !== contextKey) {
+      void appStoreActions.checkYunxiaoConnection(environmentId)
+    }
+  }, [checked, checkedContext, contextKey, environmentId])
+}
+
 export function useIntegrationProviderStatusRefresh(
   hostScope?: SettingsHostScope,
   reviewHostScope?: SettingsHostScope
 ): boolean {
-  const environmentId = useAppStoreKey(
-    'settings',
-    (settings) => settings?.activeRuntimeEnvironmentId?.trim() || null
-  )
+  const environmentId = useProviderEnvironmentId()
   const preflightStatusChecked = useAppStoreKey('preflightStatusChecked')
   const preflightStatusContextKey = useAppStoreKey('preflightStatusContextKey')
   const linearStatusChecked = useAppStoreKey('linearStatusChecked')
   const linearStatusContextKey = useAppStoreKey('linearStatusContextKey')
-  const yunxiaoStatusChecked = useAppStoreKey('yunxiaoStatusChecked')
   const jiraStatusChecked = useAppStoreKey('jiraStatusChecked')
-  const yunxiaoStatusContextKey = useAppStoreKey('yunxiaoStatusContextKey')
   const jiraStatusContextKey = useAppStoreKey('jiraStatusContextKey')
   const checkLinearConnection = appStoreActions.checkLinearConnection
-  const checkYunxiaoConnection = appStoreActions.checkYunxiaoConnection
   const checkJiraConnection = appStoreActions.checkJiraConnection
   const refreshPreflightStatus = appStoreActions.refreshPreflightStatus
   const { expectedPreflightContextKey, storePreflightRuntimeKey } = useAppStore(
@@ -52,7 +65,6 @@ export function useIntegrationProviderStatusRefresh(
   const providerRuntimeContextKey = useEnvironmentRuntimeContextKey(environmentId)
   const preflightStatusCurrent = preflightStatusContextKey === expectedPreflightContextKey
   const linearStatusCurrent = linearStatusContextKey === providerRuntimeContextKey
-  const yunxiaoStatusCurrent = yunxiaoStatusContextKey === providerRuntimeContextKey
   const jiraStatusCurrent = jiraStatusContextKey === providerRuntimeContextKey
   const pickedIdentity = hostScope?.available
     ? getEnvironmentRuntimeIdentityKey(
@@ -80,9 +92,6 @@ export function useIntegrationProviderStatusRefresh(
     if (!skipTaskTrackers && (!linearStatusCurrent || !linearStatusChecked)) {
       void checkLinearConnection()
     }
-    if (!skipTaskTrackers && (!yunxiaoStatusCurrent || !yunxiaoStatusChecked)) {
-      void checkYunxiaoConnection()
-    }
     if (!skipTaskTrackers && (!jiraStatusCurrent || !jiraStatusChecked)) {
       void checkJiraConnection()
     }
@@ -92,14 +101,10 @@ export function useIntegrationProviderStatusRefresh(
   }, [
     skipTaskTrackers,
     usesStorePreflight,
-    checkYunxiaoConnection,
     checkJiraConnection,
     checkLinearConnection,
-    yunxiaoStatusChecked,
     jiraStatusChecked,
-    yunxiaoStatusCurrent,
     jiraStatusCurrent,
-    yunxiaoStatusContextKey,
     jiraStatusContextKey,
     linearStatusChecked,
     linearStatusCurrent,

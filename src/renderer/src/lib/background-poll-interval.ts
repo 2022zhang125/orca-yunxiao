@@ -1,49 +1,46 @@
 import { isWindowVisible } from './window-activity/window-visibility-interval'
 
-/**
- * An interval that keeps running while the window is hidden — for watches whose
- * result reaches the user through a channel a hidden window can still deliver
- * (a native notification, the tray), not only through in-app UI.
- *
- * Contrast `installWindowVisibilityInterval`, which stops while hidden because
- * its callers only refresh on-screen state.
- *
- * Chromium throttles timers in a background page, so a hidden window ticks later
- * than `intervalMs` — up to about once a minute under intensive throttling. The
- * becoming-visible run closes that gap the moment the user comes back.
- */
+// Hidden windows still deliver native notifications, but need fewer network wakeups.
 export function installBackgroundPollInterval(args: {
-  run: () => void
+  run: () => Promise<void>
   intervalMs: number
-  setIntervalFn?: (callback: () => void, intervalMs: number) => ReturnType<typeof setInterval>
-  clearIntervalFn?: (handle: ReturnType<typeof setInterval>) => void
 }): () => void {
-  const setIntervalFn =
-    args.setIntervalFn ??
-    ((callback: () => void, intervalMs: number) => setInterval(callback, intervalMs))
-  const clearIntervalFn =
-    args.clearIntervalFn ?? ((handle: ReturnType<typeof setInterval>) => clearInterval(handle))
-
-  args.run()
-  const intervalId = setIntervalFn(args.run, args.intervalMs)
-
-  // Why only on the visible edge: the hidden edge changes nothing — the interval
-  // keeps running — and re-running there would poll twice for one transition.
-  const onVisibilityChange = (): void => {
+  let disposed = false
+  let running = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function schedule(): void {
+    clearTimeout(timer)
+    if (!disposed && navigator.onLine !== false && !running) {
+      timer = setTimeout(refresh, isWindowVisible() ? args.intervalMs : args.intervalMs * 2)
+    }
+  }
+  function refresh(): void {
+    if (disposed || running || navigator.onLine === false) {
+      return
+    }
+    clearTimeout(timer)
+    running = true
+    void args.run().finally(() => {
+      running = false
+      schedule()
+    })
+  }
+  function onVisibilityChange(): void {
     if (isWindowVisible()) {
-      args.run()
+      refresh()
+    } else {
+      schedule()
     }
   }
-  const listening =
-    typeof document !== 'undefined' && typeof document.addEventListener === 'function'
-  if (listening) {
-    document.addEventListener('visibilitychange', onVisibilityChange)
-  }
-
+  window.addEventListener('offline', schedule)
+  window.addEventListener('online', refresh)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  refresh()
   return () => {
-    clearIntervalFn(intervalId)
-    if (listening) {
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
+    disposed = true
+    clearTimeout(timer)
+    window.removeEventListener('offline', schedule)
+    window.removeEventListener('online', refresh)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
   }
 }

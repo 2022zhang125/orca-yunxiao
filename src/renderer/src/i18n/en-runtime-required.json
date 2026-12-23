@@ -185,7 +185,8 @@
         "projectsFailedToLoad_one": "{{failed}} of {{count}} project failed to load",
         "projectsFailedToLoad_other": "{{failed}} of {{count}} projects failed to load",
         "shownCount_one": "{{count}} shown",
-        "shownCount_other": "{{count}} shown"
+        "shownCount_other": "{{count}} shown",
+        "yunxiao_load_failed": "Failed to load 云效 work items."
       },
       "WorktreeJumpPalette": {
         "itemsAvailable_one": "{{count}} item available.",

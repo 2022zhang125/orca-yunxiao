@@ -1,14 +1,15 @@
+import { isYunxiaoRecord } from './yunxiao-record'
 import { CredentialDecryptionError } from '../credentials/integration-credential-file'
 import {
   deleteToken,
   getAccountFile,
   getAccountId,
   getCredentialError,
-  hasStoredToken,
+  accountsWithTokens,
   normalizeYunxiaoEndpoint,
   readToken,
   saveToken,
-  writeAccountFile
+  updateAccountFile
 } from './account-store'
 import { acquire, release, requestWithToken, yunxiaoRequest } from './request'
 import type { YunxiaoClientForAccount } from './request'
@@ -38,29 +39,24 @@ function accountToViewer(account: YunxiaoAccount | null): YunxiaoViewer | null {
   }
 }
 
-type YunxiaoCurrentUser = {
-  id?: string
-  userId?: string
-  name?: string
-  nickName?: string
-  email?: string
-}
-
 function toViewer(
   data: unknown,
   organizationId: string,
   organizationName: string
 ): YunxiaoViewer | null {
-  const record = (data ?? {}) as YunxiaoCurrentUser & { user?: YunxiaoCurrentUser }
-  const user = record.user ?? record
-  const userId = user.id ?? user.userId
-  if (!userId) {
+  if (!isYunxiaoRecord(data)) {
     return null
   }
+  const user = isYunxiaoRecord(data.user) ? data.user : data
+  const userId = user.id ?? user.userId
+  if (typeof userId !== 'string' || !userId) {
+    return null
+  }
+  const name = user.name ?? user.nickName
   return {
     userId,
-    displayName: user.name ?? user.nickName ?? userId,
-    email: user.email ?? null,
+    displayName: typeof name === 'string' ? name : userId,
+    email: typeof user.email === 'string' ? user.email : null,
     organizationId,
     organizationName
   }
@@ -69,14 +65,13 @@ function toViewer(
 function normalizeOrganizations(data: unknown): YunxiaoOrganization[] {
   const list = Array.isArray(data)
     ? data
-    : Array.isArray((data as { result?: unknown })?.result)
-      ? ((data as { result: unknown[] }).result as unknown[])
+    : isYunxiaoRecord(data) && Array.isArray(data.result)
+      ? data.result
       : []
-  return list.flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') {
+  return list.flatMap((record: unknown) => {
+    if (!isYunxiaoRecord(record)) {
       return []
     }
-    const record = entry as Record<string, unknown>
     const id = typeof record.id === 'string' ? record.id : String(record.id ?? '')
     if (!id) {
       return []
@@ -91,14 +86,14 @@ export async function listOrganizations(
   accessToken: string
 ): Promise<YunxiaoOrganization[]> {
   return normalizeOrganizations(
-    await requestWithToken<unknown>(endpoint, accessToken, '/oapi/v1/platform/organizations')
+    await requestWithToken(endpoint, accessToken, '/oapi/v1/platform/organizations')
   )
 }
 
 export async function getClients(
   selection?: YunxiaoAccountSelection | null
 ): Promise<YunxiaoClientForAccount[]> {
-  const file = getAccountFile()
+  const file = await getAccountFile()
   const selected = selection ?? file.selectedAccountId ?? file.activeAccountId
   const isAllSelection = selected === 'all'
   const accounts = isAllSelection
@@ -126,9 +121,9 @@ export async function getClients(
   return clients
 }
 
-export function getStatus(): YunxiaoConnectionStatus {
-  const file = getAccountFile()
-  const accounts = file.accounts.filter((account) => hasStoredToken(account.id))
+export async function getStatus(): Promise<YunxiaoConnectionStatus> {
+  const file = await getAccountFile()
+  const accounts = await accountsWithTokens(file.accounts)
   const activeAccount =
     accounts.find((account) => account.id === file.activeAccountId) ?? accounts[0] ?? null
   const credentialError = accounts
@@ -170,7 +165,7 @@ export async function connect(
       organizations.find((organization) => organization.id === organizationId)?.name ??
       organizationId
     const viewer = toViewer(
-      await requestWithToken<unknown>(endpoint, accessToken, '/oapi/v1/platform/user'),
+      await requestWithToken(endpoint, accessToken, '/oapi/v1/platform/user'),
       organizationId,
       organizationName
     )
@@ -178,24 +173,25 @@ export async function connect(
       return { ok: false, error: 'Could not read the 云效 user for this token.' }
     }
     const id = getAccountId(endpoint, organizationId, viewer.userId)
-    await saveToken(id, accessToken)
-    const file = getAccountFile()
-    writeAccountFile({
-      version: 1,
-      activeAccountId: id,
-      selectedAccountId: id,
-      accounts: [
-        {
-          id,
-          endpoint,
-          organizationId,
-          organizationName,
-          userId: viewer.userId,
-          displayName: viewer.displayName,
-          email: viewer.email
-        },
-        ...file.accounts.filter((entry) => entry.id !== id)
-      ]
+    await updateAccountFile(async (file) => {
+      await saveToken(id, accessToken)
+      return {
+        version: 1,
+        activeAccountId: id,
+        selectedAccountId: id,
+        accounts: [
+          {
+            id,
+            endpoint,
+            organizationId,
+            organizationName,
+            userId: viewer.userId,
+            displayName: viewer.displayName,
+            email: viewer.email
+          },
+          ...file.accounts.filter((entry) => entry.id !== id)
+        ]
+      }
     })
     return { ok: true, viewer }
   } catch (error) {
@@ -205,29 +201,28 @@ export async function connect(
   }
 }
 
-export function disconnect(accountId?: string): void {
-  const file = getAccountFile()
-  const ids = accountId ? [accountId] : file.accounts.map((account) => account.id)
-  for (const id of ids) {
-    deleteToken(id)
-  }
-  writeAccountFile({
-    version: 1,
-    activeAccountId: file.activeAccountId,
-    selectedAccountId: file.selectedAccountId,
-    accounts: file.accounts.filter((account) => !ids.includes(account.id))
+export function disconnect(accountId?: string): Promise<void> {
+  return updateAccountFile(async (file) => {
+    const ids = accountId ? [accountId] : file.accounts.map((account) => account.id)
+    for (const id of ids) {
+      await deleteToken(id)
+    }
+    return { ...file, accounts: file.accounts.filter((account) => !ids.includes(account.id)) }
   })
 }
 
-export function selectAccount(accountId: YunxiaoAccountSelection): YunxiaoConnectionStatus {
-  const file = getAccountFile()
-  if (accountId !== 'all' && !file.accounts.some((account) => account.id === accountId)) {
-    return getStatus()
-  }
-  writeAccountFile({
-    ...file,
-    activeAccountId: accountId === 'all' ? file.activeAccountId : accountId,
-    selectedAccountId: accountId
+export async function selectAccount(
+  accountId: YunxiaoAccountSelection
+): Promise<YunxiaoConnectionStatus> {
+  await updateAccountFile((file) => {
+    if (accountId !== 'all' && !file.accounts.some((account) => account.id === accountId)) {
+      return file
+    }
+    return {
+      ...file,
+      activeAccountId: accountId === 'all' ? file.activeAccountId : accountId,
+      selectedAccountId: accountId
+    }
   })
   return getStatus()
 }
@@ -247,7 +242,7 @@ export async function testConnection(
   await acquire()
   try {
     const viewer = toViewer(
-      await yunxiaoRequest<unknown>(client, '/oapi/v1/platform/user'),
+      await yunxiaoRequest(client, '/oapi/v1/platform/user'),
       client.account.organizationId,
       client.account.organizationName
     )
@@ -259,13 +254,4 @@ export async function testConnection(
   } finally {
     release()
   }
-}
-
-export function clearToken(accountId: string): void {
-  deleteToken(accountId)
-  const file = getAccountFile()
-  writeAccountFile({
-    ...file,
-    accounts: file.accounts.filter((account) => account.id !== accountId)
-  })
 }

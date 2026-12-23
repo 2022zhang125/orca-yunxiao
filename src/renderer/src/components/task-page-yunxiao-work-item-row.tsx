@@ -18,7 +18,7 @@ import {
   getYunxiaoPriorityChipTone,
   getYunxiaoStatusTone
 } from '@/components/task-page-yunxiao-status-tone'
-import { translate } from '@/i18n/i18n'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type {
   YunxiaoLabel,
@@ -122,6 +122,8 @@ export function YunxiaoWorkItemRow({
   fixWorktreeId: string | null
   onViewFixWorkspace: (worktreeId: string) => void
 }): React.JSX.Element {
+  const locale = useIntlLocale()
+  const t = useTranslate()
   const fixing = fixWorktreeId !== null
   const fixWorktree = useWorktreeById(fixWorktreeId)
   const {
@@ -149,7 +151,7 @@ export function YunxiaoWorkItemRow({
     </span>
   ) : null
   const assigneeLabel =
-    workItem.assignee?.displayName ?? translate('auto.components.TaskPage.42a9160321', 'Unassigned')
+    workItem.assignee?.displayName ?? t('auto.components.TaskPage.42a9160321', 'Unassigned')
 
   return (
     // group/row sits on the wrapper so the trailing actions stay revealed while
@@ -199,7 +201,7 @@ export function YunxiaoWorkItemRow({
               // The row click toggles expansion, so the checkbox must trap its own.
               onClick={(event) => event.stopPropagation()}
               onCheckedChange={() => onToggleChecked(workItem)}
-              aria-label={translate(
+              aria-label={t(
                 'auto.components.TaskPage.yunxiao_select_aria',
                 'Select {{value0}} for batch fix',
                 { value0: workItem.serialNumber }
@@ -269,7 +271,7 @@ export function YunxiaoWorkItemRow({
               <span className="flex min-w-0 shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
                 <Milestone className="size-3 shrink-0" aria-hidden />
                 <span className="sr-only">
-                  {translate('auto.components.TaskPage.yunxiao_sprint_label', 'Sprint')}:{' '}
+                  {t('auto.components.TaskPage.yunxiao_sprint_label', 'Sprint')}:{' '}
                 </span>
                 <span className="max-w-[120px] truncate">{workItem.sprintName}</span>
               </span>
@@ -312,7 +314,7 @@ export function YunxiaoWorkItemRow({
             </div>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={6}>
-            {new Date(workItem.updatedAt).toLocaleString()}
+            {new Date(workItem.updatedAt).toLocaleString(locale)}
           </TooltipContent>
         </Tooltip>
 
@@ -332,7 +334,7 @@ export function YunxiaoWorkItemRow({
           panel mounted through the closing animation, then unmounts it — the
           detail only fetches while it is actually open. */}
       <Collapsible open={expanded} onOpenChange={() => onToggleExpanded(workItem)}>
-        <CollapsibleContent id={detailId} className="collapsible-height-content">
+        <CollapsibleContent id={detailId} animation="height">
           <TaskPageYunxiaoWorkItemDetail
             workItem={workItem}
             loadDetail={loadDetail}

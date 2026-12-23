@@ -1,6 +1,7 @@
 import { AlertCircle } from 'lucide-react'
 import { getWorkspaceStatusVisualMeta } from '@/components/sidebar/workspace-status/presentation/workspace-status'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { YunxiaoFixPhase } from './task-page-yunxiao-fix-progress'
 
@@ -26,6 +27,7 @@ export function YunxiaoFixPhaseBadge({
   needsAttention: boolean
   unverifiable: boolean
 }) {
+  const t = useTranslate()
   const { icon: Icon, tone } = getWorkspaceStatusVisualMeta(phase)
   return (
     <span
@@ -34,20 +36,17 @@ export function YunxiaoFixPhaseBadge({
     >
       <Icon className={cn('size-3', tone)} />
       <span>
-        {translate('auto.components.TaskPage.yunxiao_phase_agent', 'Agent')}:{' '}
+        {t('auto.components.TaskPage.yunxiao_phase_agent', 'Agent')}:{' '}
         {getYunxiaoFixPhaseLabel(phase)}
       </span>
       {unverifiable ? (
         <span className="text-muted-foreground">
-          · {translate('auto.components.TaskPage.yunxiao_phase_unverifiable', 'Not reporting')}
+          · {t('auto.components.TaskPage.yunxiao_phase_unverifiable', 'Not reporting')}
         </span>
       ) : needsAttention ? (
         <AlertCircle
           className="size-3 text-status-warning"
-          aria-label={translate(
-            'auto.components.TaskPage.yunxiao_phase_attention',
-            'Needs attention'
-          )}
+          aria-label={t('auto.components.TaskPage.yunxiao_phase_attention', 'Needs attention')}
         />
       ) : null}
     </span>

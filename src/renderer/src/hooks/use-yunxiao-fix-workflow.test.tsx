@@ -5,7 +5,7 @@ import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
 import { YUNXIAO_FIX_PHASE_SETTLE_MS } from '@/lib/yunxiao-fix-phase-announcement'
 import { useYunxiaoFixWorkflow } from './use-yunxiao-fix-workflow'
 
-const mocks = vi.hoisted(() => ({ states: [] as AgentDotState[] }))
+const mocks = vi.hoisted((): { states: AgentDotState[] } => ({ states: [] }))
 vi.mock('@/components/sidebar/workspace-card/activity/useWorktreeAgentRows', () => ({
   useWorktreeAgentRows: (_id: string, active: boolean) => (active ? mocks.states : [])
 }))
@@ -108,7 +108,8 @@ describe('Yunxiao native agent workflow', () => {
     mocks.states = ['done']
     const { result, rerender } = renderHook(() => useYunxiaoFixWorkflow('fix-1'))
     await settle()
-    for (const states of [[], ['idle']] as AgentDotState[][]) {
+    const cases: AgentDotState[][] = [[], ['idle']]
+    for (const states of cases) {
       mocks.states = states
       rerender()
       await settle()

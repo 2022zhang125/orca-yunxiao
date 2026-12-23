@@ -35,8 +35,8 @@ export class RuntimeYunxiaoCommands {
     return connectYunxiao(args)
   }
 
-  yunxiaoDisconnect(accountId?: string): { ok: true } {
-    disconnectYunxiao(accountId)
+  async yunxiaoDisconnect(accountId?: string): Promise<{ ok: true }> {
+    await disconnectYunxiao(accountId)
     return { ok: true }
   }
 

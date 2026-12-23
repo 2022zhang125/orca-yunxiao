@@ -1,19 +1,20 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import type {
   YunxiaoConnectionStatus,
   YunxiaoProject,
   YunxiaoWorkItem
 } from '../../../../../shared/yunxiao-types'
 
-const projectNameCollator = new Intl.Collator(undefined, {
-  numeric: true,
-  sensitivity: 'base'
-})
-
 export function getYunxiaoProjectKey(project: YunxiaoProject): string {
   return `${project.accountId ?? 'selected'}:${project.id}`
 }
 
 export function normalizeYunxiaoProjects(projects: YunxiaoProject[]): YunxiaoProject[] {
+  const projectNameCollator = new Intl.Collator(getIntlLocale(), {
+    numeric: true,
+    sensitivity: 'base'
+  })
+
   const seen = new Set<string>()
   return projects
     .filter((project) => {

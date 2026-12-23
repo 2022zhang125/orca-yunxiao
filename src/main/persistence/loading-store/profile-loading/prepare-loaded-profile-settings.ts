@@ -21,9 +21,11 @@ import { migratePortugueseUiLanguageOnLoad } from '../../../../shared/i18n/portu
 import { migrateAgentYoloDefaults } from '../../applying-settings/terminal-settings-migrations'
 import { hasTypedAgentPermission } from '../../../../shared/agent-launch/permissions/tui-agent-permission-choice'
 import { migrateAgentPermissionChoice } from '../../../../shared/agent-launch/permissions/tui-agent-permission-lift'
-import { normalizeLoadedOnboardingState } from '../../applying-settings/onboarding-normalization'
-import { normalizeNotificationSettings } from '../../applying-settings/onboarding-normalization'
-import { persistedNotificationSettingsRepaired } from '../../applying-settings/onboarding-normalization'
+import {
+  normalizeLoadedOnboardingState,
+  normalizeNotificationSettings,
+  persistedNotificationSettingsRepaired
+} from '../../applying-settings/onboarding-normalization'
 
 export type PreparedLoadedProfileSettings = {
   migratedPortugueseUiLanguage: Pick<
@@ -126,25 +128,22 @@ export function prepareLoadedProfileSettings(
   ) {
     markNeedsSave()
   }
-  const rawTaskProviderSettings = normalizeTaskProviderSettings({
+  const providers = normalizeTaskProviderSettings({
     visibleTaskProviders: parsed.settings?.visibleTaskProviders,
     defaultTaskSource: parsed.settings?.defaultTaskSource
   })
-  const jiraDefaulted = parsed.settings?.visibleTaskProvidersDefaultedForJira === true
-  const jiraMigratedVisibleTaskProviders = jiraDefaulted
-    ? rawTaskProviderSettings.visibleTaskProviders
-    : rawTaskProviderSettings.visibleTaskProviders.includes('jira')
-      ? rawTaskProviderSettings.visibleTaskProviders
-      : [...rawTaskProviderSettings.visibleTaskProviders, 'jira' as const]
-  const yunxiaoDefaulted = parsed.settings?.visibleTaskProvidersDefaultedForYunxiao === true
-  const migratedVisibleTaskProviders = yunxiaoDefaulted
-    ? jiraMigratedVisibleTaskProviders
-    : jiraMigratedVisibleTaskProviders.includes('yunxiao')
-      ? jiraMigratedVisibleTaskProviders
-      : [...jiraMigratedVisibleTaskProviders, 'yunxiao' as const]
+  const visible = new Set(providers.visibleTaskProviders)
+  if (parsed.settings?.visibleTaskProvidersDefaultedForJira !== true) {
+    visible.add('jira')
+    markNeedsSave()
+  }
+  if (parsed.settings?.visibleTaskProvidersDefaultedForYunxiao !== true) {
+    visible.add('yunxiao')
+    markNeedsSave()
+  }
   const taskProviderSettings = normalizeTaskProviderSettings({
-    visibleTaskProviders: migratedVisibleTaskProviders,
-    defaultTaskSource: rawTaskProviderSettings.defaultTaskSource
+    ...providers,
+    visibleTaskProviders: [...visible]
   })
   const primarySelectionDefaultedForLinux =
     parsed.settings?.primarySelectionMiddleClickPasteDefaultedForLinux === true
@@ -160,9 +159,6 @@ export function prepareLoadedProfileSettings(
   const stampPrimarySelectionTerminalDefaults =
     primarySelectionPlatformDefaultEnabled && !primarySelectionDefaultedForTerminalDefaults
   if (migratePrimarySelectionPlatformDefault || stampPrimarySelectionTerminalDefaults) {
-    markNeedsSave()
-  }
-  if (!jiraDefaulted || !yunxiaoDefaulted) {
     markNeedsSave()
   }
   const claudeAgentTeamsDefaultDisabledMigrated =

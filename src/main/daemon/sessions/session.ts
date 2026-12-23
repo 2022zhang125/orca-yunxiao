@@ -1,4 +1,3 @@
-import { isProcessAlive } from '../../pty-process-liveness'
 import type { PtyCellSize } from '../../../shared/terminal/pty/pty-cell-size'
 import type { PosixIdlePtyGuard } from '../../pty/process-retirement/idle-pty-teardown-refusal'
 import { createSessionInitialOutput } from './session-initial-output'
@@ -76,6 +75,7 @@ export class Session extends SessionProcessInspection {
     this.termination = new SessionTerminationController({
       sessionId: this.sessionId,
       subprocess: this.subprocess,
+      onLostExit: () => this.handleSubprocessExit(-1),
       isExited: () => this._state === 'exited',
       releaseProducerPause: (pauseOpts) => this.producerPause.release(pauseOpts)
     })
@@ -184,20 +184,8 @@ export class Session extends SessionProcessInspection {
   setHandoverPaused = (paused: boolean): void => this.producerPause.setHandoverPaused(paused)
   signalTerminationRoot = (): void => this.termination.signalTerminationRoot()
   scheduleForceDisposeFallback = (): void => this.termination.scheduleForceDisposeFallback()
-  forceKillAndWaitForExit = async (
-    timeoutMs?: number,
-    idleGuard?: PosixIdlePtyGuard
-  ): Promise<void> => {
-    try {
-      await this.termination.forceKillAndWaitForExit(timeoutMs, idleGuard)
-    } catch (error) {
-      // ConPTY can lose the exit event after the OS reaps the child.
-      if (isProcessAlive(this.subprocess.pid)) {
-        throw error
-      }
-      this.handleSubprocessExit(-1)
-    }
-  }
+  forceKillAndWaitForExit = (timeoutMs?: number, guard?: PosixIdlePtyGuard): Promise<void> =>
+    this.termination.forceKillAndWaitForExit(timeoutMs, guard)
   cancelTermination = (): void => this.termination.cancelTermination()
   signal = (sig: string): void => this.termination.signal(sig)
 

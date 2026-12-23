@@ -7,12 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { YunxiaoConnectDialog } from '@/components/yunxiao-connect-dialog'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useTaskPageYunxiao } from './use-task-page-yunxiao'
 import { YunxiaoProjectTabs } from './yunxiao-project-tabs'
 
 function YunxiaoFilters({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }) {
+  const t = useTranslate()
   return (
     <div className="mt-3 rounded-md rounded-b-none border border-border/50 bg-muted/50 px-3 pt-2 pb-3 shadow-sm">
       <div className="flex min-w-0 items-center gap-3">
@@ -30,16 +31,13 @@ function YunxiaoFilters({ model }: { model: ReturnType<typeof useTaskPageYunxiao
               size="icon-xs"
               onClick={model.refresh}
               disabled={model.loading}
-              aria-label={translate(
-                'auto.components.TaskPage.yunxiao_refresh',
-                'Refresh 云效 work items'
-              )}
+              aria-label={t('auto.components.TaskPage.yunxiao_refresh', 'Refresh 云效 work items')}
             >
               {model.loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            {translate('auto.components.TaskPage.yunxiao_refresh', 'Refresh 云效 work items')}
+            {t('auto.components.TaskPage.yunxiao_refresh', 'Refresh 云效 work items')}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -49,18 +47,21 @@ function YunxiaoFilters({ model }: { model: ReturnType<typeof useTaskPageYunxiao
           value={model.searchInput}
           onChange={(event) => model.setSearchInput(event.target.value)}
           disabled={!model.activeProject}
-          placeholder={translate(
+          placeholder={t(
             'auto.components.TaskPage.yunxiao_search_placeholder',
             'Search by title or Bug number'
           )}
-          className="h-8 pr-8 pl-8 text-xs"
+          className="h-8"
+          density="compact"
+          inset="leadingIcon"
+          adornment="trailing"
         />
         {model.searchInput ? (
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={translate('auto.components.TaskPage.b797bdd7c3', 'Clear search')}
+            aria-label={t('auto.components.TaskPage.b797bdd7c3', 'Clear search')}
             onClick={() => model.setSearchInput('')}
             className="absolute top-1/2 right-1 -translate-y-1/2"
           >
@@ -73,6 +74,7 @@ function YunxiaoFilters({ model }: { model: ReturnType<typeof useTaskPageYunxiao
 }
 
 function YunxiaoList({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }) {
+  const t = useTranslate()
   const hasError = Boolean(model.status.credentialError || model.error)
   return (
     <div className="flex min-h-0 max-h-full flex-col overflow-hidden rounded-md rounded-t-none border border-t-0 border-border/50 bg-background shadow-sm">
@@ -80,13 +82,15 @@ function YunxiaoList({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }
         <div className="min-w-0 text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
           <span className="truncate">
             {model.activeProject?.name ??
-              translate('auto.components.TaskPage.yunxiao_list_heading', '云效 work items')}
+              t('auto.components.TaskPage.yunxiao_list_heading', '云效 work items')}
             {' · '}
-            {translate('auto.components.TaskPage.yunxiao_assigned_to_me', 'Assigned to me')}
+            {t('auto.components.TaskPage.yunxiao_assigned_to_me', 'Assigned to me')}
           </span>
         </div>
         <div className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-          {model.workItems.length} {translate('auto.components.TaskPage.b7bae28b6a', 'shown')}
+          {t('auto.components.TaskPage.shownCount', '{{count}} shown', {
+            count: model.workItems.length
+          })}
         </div>
         {model.loadingVisible ? (
           <div
@@ -126,27 +130,24 @@ function YunxiaoList({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }
           <div className="px-4 py-10 text-center">
             <p className="text-sm font-medium text-foreground">
               {model.projects.length === 0
-                ? translate(
-                    'auto.components.TaskPage.yunxiao_empty_projects',
-                    'No 云效 projects found'
-                  )
-                : translate(
+                ? t('auto.components.TaskPage.yunxiao_empty_projects', 'No 云效 projects found')
+                : t(
                     'auto.components.TaskPage.yunxiao_empty_title',
                     'No assigned 云效 work items found'
                   )}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
               {model.searchInput
-                ? translate(
+                ? t(
                     'auto.components.TaskPage.yunxiao_empty_search',
                     'Try a different title or Bug number.'
                   )
                 : model.projects.length === 0
-                  ? translate(
+                  ? t(
                       'auto.components.TaskPage.yunxiao_empty_projects_hint',
                       'Refresh after adding a project in 云效.'
                     )
-                  : translate(
+                  : t(
                       'auto.components.TaskPage.yunxiao_empty_assigned_hint',
                       'No work items in this project are assigned to you.'
                     )}
@@ -171,6 +172,7 @@ function YunxiaoList({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }
 }
 
 export function YunxiaoTaskSurface({ onHide }: { onHide: () => void }): React.JSX.Element {
+  const t = useTranslate()
   const model = useTaskPageYunxiao()
   return (
     <>
@@ -182,23 +184,20 @@ export function YunxiaoTaskSurface({ onHide }: { onHide: () => void }): React.JS
         <div className="mt-3 flex flex-col items-center justify-center rounded-md border border-border/50 bg-muted/50 px-6 py-14 text-center shadow-sm">
           <YunxiaoIcon className="mb-4 size-8 text-muted-foreground/60" />
           <p className="text-base font-medium text-foreground">
-            {translate(
-              'auto.components.TaskPage.yunxiao_connect_title',
-              'Connect your 云效 organization'
-            )}
+            {t('auto.components.TaskPage.yunxiao_connect_title', 'Connect your 云效 organization')}
           </p>
           <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.TaskPage.yunxiao_connect_body',
               'Browse and start work from 云效 work items directly from here.'
             )}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <Button onClick={() => model.setConnectOpen(true)}>
-              {translate('auto.components.TaskPage.yunxiao_connect_cta', 'Connect 云效')}
+              {t('auto.components.TaskPage.yunxiao_connect_cta', 'Connect 云效')}
             </Button>
             <Button variant="outline" onClick={onHide}>
-              {translate('auto.components.TaskPage.yunxiao_hide_cta', 'Hide 云效')}
+              {t('auto.components.TaskPage.yunxiao_hide_cta', 'Hide 云效')}
             </Button>
           </div>
         </div>

@@ -22,14 +22,10 @@ export async function fetchProjects(
   client: YunxiaoClientForAccount,
   limit: number
 ): Promise<YunxiaoProject[]> {
-  const payload = await yunxiaoRequest<unknown>(
-    client,
-    organizationPath(client, '/projects:search'),
-    {
-      method: 'POST',
-      body: JSON.stringify({ page: 1, perPage: Math.min(Math.max(limit, 1), 200) })
-    }
-  )
+  const payload = await yunxiaoRequest(client, organizationPath(client, '/projects:search'), {
+    method: 'POST',
+    body: JSON.stringify({ page: 1, perPage: Math.min(Math.max(limit, 1), 200) })
+  })
   return toArray(payload).flatMap((entry) => {
     const record = asRecord(entry)
     const id = record ? firstString(record, ['id', 'identifier']) : undefined
@@ -63,7 +59,7 @@ export async function listWorkItemTypes(
   }
   await acquire()
   try {
-    const payload = await yunxiaoRequest<unknown>(
+    const payload = await yunxiaoRequest(
       client,
       organizationPath(
         client,

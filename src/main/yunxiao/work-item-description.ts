@@ -1,3 +1,4 @@
+import { isYunxiaoRecord } from './yunxiao-record'
 /**
  * 云效's rich-text editor stores a description as a JSON envelope holding both
  * an HTML rendering and a JsonML AST, e.g.
@@ -17,12 +18,11 @@ export function unwrapWorkItemDescription(value: string | undefined): string | u
     // A description that merely opens with a brace is not an envelope.
     return trimmed
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!isYunxiaoRecord(parsed)) {
     return trimmed
   }
-  const record = parsed as Record<string, unknown>
   for (const key of ['htmlValue', 'html', 'textValue', 'text']) {
-    const candidate = record[key]
+    const candidate = parsed[key]
     if (typeof candidate === 'string' && candidate.trim()) {
       return candidate.trim()
     }

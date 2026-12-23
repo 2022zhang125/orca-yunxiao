@@ -27,7 +27,7 @@ function normalizeAccountId(value: unknown): string | undefined {
 }
 
 function normalizeAccountSelection(value: unknown): YunxiaoAccountSelection | undefined {
-  return normalizeAccountId(value) as YunxiaoAccountSelection | undefined
+  return normalizeAccountId(value)
 }
 
 function clampLimit(value: unknown, fallback = 30): number {
@@ -35,42 +35,31 @@ function clampLimit(value: unknown, fallback = 30): number {
   return Math.min(Math.max(1, limit), 100)
 }
 
-function normalizeStringArray(value: unknown): string[] | undefined {
-  if (value === undefined) {
-    return undefined
+function isWorkItemUpdate(value: unknown): value is YunxiaoWorkItemUpdate {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false
   }
-  return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : undefined
+  for (const key of ['title', 'statusId', 'assigneeUserId', 'priority', 'labels'] as const) {
+    const field: unknown = Reflect.get(value, key)
+    if (field === undefined) {
+      continue
+    }
+    if (key === 'labels') {
+      if (!Array.isArray(field) || !field.every((item) => typeof item === 'string')) {
+        return false
+      }
+    } else if (
+      typeof field !== 'string' &&
+      !(field === null && (key === 'assigneeUserId' || key === 'priority'))
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 function normalizeWorkItemUpdate(value: unknown): YunxiaoWorkItemUpdate | null {
-  if (!value || typeof value !== 'object') {
-    return null
-  }
-  const input = value as YunxiaoWorkItemUpdate
-  if (input.title !== undefined && typeof input.title !== 'string') {
-    return null
-  }
-  if (input.statusId !== undefined && typeof input.statusId !== 'string') {
-    return null
-  }
-  if (
-    input.assigneeUserId !== undefined &&
-    input.assigneeUserId !== null &&
-    typeof input.assigneeUserId !== 'string'
-  ) {
-    return null
-  }
-  if (
-    input.priority !== undefined &&
-    input.priority !== null &&
-    typeof input.priority !== 'string'
-  ) {
-    return null
-  }
-  if (input.labels !== undefined && normalizeStringArray(input.labels) === undefined) {
-    return null
-  }
-  return input
+  return isWorkItemUpdate(value) ? value : null
 }
 
 export function registerYunxiaoHandlers(): void {
@@ -90,7 +79,7 @@ export function registerYunxiaoHandlers(): void {
   })
 
   ipcMain.handle('yunxiao:disconnect', async (_event, args?: { accountId?: string }) => {
-    disconnect(normalizeAccountId(args?.accountId))
+    await disconnect(normalizeAccountId(args?.accountId))
     _resetPreflightCache()
   })
 
@@ -141,9 +130,7 @@ export function registerYunxiaoHandlers(): void {
         projectId?: string
       }
     ) => {
-      const filter = VALID_FILTERS.has(args?.filter as YunxiaoWorkItemFilter)
-        ? (args!.filter as YunxiaoWorkItemFilter)
-        : undefined
+      const filter = args?.filter && VALID_FILTERS.has(args.filter) ? args.filter : undefined
       return listWorkItems(
         filter,
         clampLimit(args?.limit),
@@ -260,9 +247,8 @@ export function registerYunxiaoHandlers(): void {
       if (typeof args?.spaceId !== 'string' || !args.spaceId.trim()) {
         return []
       }
-      const category = VALID_CATEGORIES.has(args.category as YunxiaoWorkItemCategory)
-        ? (args.category as YunxiaoWorkItemCategory)
-        : undefined
+      const category =
+        args?.category && VALID_CATEGORIES.has(args.category) ? args.category : undefined
       return listWorkItemTypes(args.spaceId.trim(), category, normalizeAccountId(args.accountId))
     }
   )

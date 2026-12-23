@@ -25,8 +25,7 @@ import type {
   WorkspaceRunContext
 } from '../../../../../shared/work-items/task-source-context'
 import type { AgentLaunchRoute } from '@/lib/agent-session/launch/routing/agent-launch-routing'
-import { translate } from '@/i18n/i18n'
-import type { Translate } from '@/i18n/use-translate'
+export { getVisibleCheckoutProgress, getCreationProgressLabel } from './pending-worktree-progress'
 import type { EnvironmentDoctorCheck } from '../../../../../shared/workspace-setup/environment-doctor/environment-doctor-types'
 import type { NativeChatComposerDraftImage } from '@/components/native-chat/drafts/native-chat-composer-draft-storage'
 import type { AgentJournalSkillRef } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -347,52 +346,4 @@ export function getInitialWorktreeCreationPhase(
     return 'preparing'
   }
   return request.ephemeralVmRecipe && !request.ephemeralVmRuntimeId ? 'provisioning-vm' : 'fetching'
-}
-
-/** The checkout meter to show, or null. Gated on the live phase so a value left
- *  from an earlier attempt never shows under another phase or on an error. */
-export function getVisibleCheckoutProgress(
-  entry: Pick<PendingWorktreeCreation, 'status' | 'phase' | 'checkoutProgress'>
-): WorktreeCheckoutProgress | null {
-  return entry.status === 'creating' && entry.phase === 'creating'
-    ? (entry.checkoutProgress ?? null)
-    : null
-}
-
-/** Share in-progress copy between panel/sidebar; callers handle errors. */
-export function getCreationProgressLabel(
-  entry: Pick<
-    PendingWorktreeCreation,
-    'status' | 'phase' | 'indeterminate' | 'request' | 'checkoutProgress' | 'environmentCheck'
-  >,
-  t: Translate = translate
-): string {
-  if (entry.phase === 'queued') {
-    return translate('auto.lib.pendingWorktreeCreation.waitingToStart', 'Waiting to start…')
-  }
-  const checkout = getVisibleCheckoutProgress(entry)
-  if (checkout) {
-    return t(
-      'auto.lib.pendingWorktreeCreation.checkingOutFiles',
-      'Checking out files… {{percent}}%',
-      { percent: checkout.percent }
-    )
-  }
-  if (entry.phase === 'provisioning-vm') {
-    if (entry.environmentCheck?.status === 'failed') {
-      return t('auto.lib.pendingWorktreeCreation.vmChecksFailed', 'Environment checks failed')
-    }
-    return entry.environmentCheck
-      ? t('auto.lib.pendingWorktreeCreation.checkingVmEnvironment', 'Checking VM environment…')
-      : t('auto.lib.pendingWorktreeCreation.provisioningVm', 'Provisioning VM…')
-  }
-  if (entry.indeterminate) {
-    return t('auto.lib.pendingWorktreeCreation.settingUpWorkspace', 'Setting up your workspace…')
-  }
-  if (entry.phase === 'preparing') {
-    return t('auto.lib.pendingWorktreeCreation.preparingWorkspace', 'Preparing workspace…')
-  }
-  return entry.phase === 'creating'
-    ? t('auto.lib.pendingWorktreeCreation.creatingWorktree', 'Creating worktree…')
-    : t('auto.lib.pendingWorktreeCreation.fetchingBaseBranch', 'Fetching base branch…')
 }
