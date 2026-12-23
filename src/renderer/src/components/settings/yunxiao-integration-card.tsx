@@ -8,26 +8,34 @@ import {
   getProviderRuntimeContextKey,
   hasRemoteProviderRuntime
 } from '@/runtime/hosts/observations/provider-runtime-context'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { isSameHost } from '../integrations/task-trackers/integration-card-connection'
+import type { SettingsHostScope } from './host-scope/settings-host-scope'
 import {
   IntegrationCardDetails,
   IntegrationCardShell
 } from '../integrations/presentation/integration-card-shell'
 import { useIntegrationSubordinateRowClass } from '../integrations/presentation/integration-card-presentation'
-import { getProviderAccountScope } from '../provider-accounts/provider-account-scope'
+import { useProviderAccountScope } from '../provider-accounts/use-provider-host-scope'
 import { ProviderHostScopeControl } from '../provider-accounts/ProviderHostScopeControl'
 import { translate } from '@/i18n/i18n'
 
 type VerificationResult = { state: 'ok' | 'error'; error?: string }
 
-export function YunxiaoIntegrationCard(): React.JSX.Element {
-  const yunxiaoStatus = useAppStore((s) => s.yunxiaoStatus)
-  const yunxiaoStatusChecked = useAppStore((s) => s.yunxiaoStatusChecked)
-  const yunxiaoStatusContextKey = useAppStore((s) => s.yunxiaoStatusContextKey)
-  const checkYunxiaoConnection = useAppStore((s) => s.checkYunxiaoConnection)
-  const disconnectYunxiao = useAppStore((s) => s.disconnectYunxiao)
-  const testYunxiaoConnection = useAppStore((s) => s.testYunxiaoConnection)
-  const settings = useAppStore((s) => s.settings)
+export function YunxiaoIntegrationCard({
+  hostScope
+}: {
+  hostScope: SettingsHostScope
+}): React.JSX.Element | null {
+  const yunxiaoStatus = useAppStoreKey('yunxiaoStatus')
+  const yunxiaoStatusChecked = useAppStoreKey('yunxiaoStatusChecked')
+  const yunxiaoStatusContextKey = useAppStoreKey('yunxiaoStatusContextKey')
+  const checkYunxiaoConnection = appStoreActions.checkYunxiaoConnection
+  const disconnectYunxiao = appStoreActions.disconnectYunxiao
+  const testYunxiaoConnection = appStoreActions.testYunxiaoConnection
+  const settings = useAppStoreKey('settings')
   const mountedRef = useMountedRef()
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -41,7 +49,8 @@ export function YunxiaoIntegrationCard(): React.JSX.Element {
   const connected = contextMatches && yunxiaoStatus.connected
   const accounts = yunxiaoStatus.accounts ?? []
   const accountCount = accounts.length || (connected ? 1 : 0)
-  const accountScope = getProviderAccountScope(settings)
+  const target = defaultScopeHost(settings)
+  const accountScope = useProviderAccountScope(target)
   const credentialCopy = hasRemoteProviderRuntime(settings)
     ? translate(
         'auto.components.settings.yunxiao.integration.card.credentials_remote',
@@ -53,6 +62,10 @@ export function YunxiaoIntegrationCard(): React.JSX.Element {
       )
   const subordinateRowClass = useIntegrationSubordinateRowClass('flex items-center gap-3')
   const accountScopeRowClass = useIntegrationSubordinateRowClass('text-xs')
+
+  if (!hostScope.available || !isSameHost(hostScope.target, target)) {
+    return null
+  }
 
   const handleDisconnect = async (accountId?: string): Promise<void> => {
     await disconnectYunxiao(accountId)

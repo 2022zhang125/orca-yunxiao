@@ -33,6 +33,7 @@ describe('materializeRuntimeLocalWorktree', () => {
     mocks.resolveWorktreeSharedDirectories.mockResolvedValueOnce(['node_modules', '.cache'])
     mocks.resolveWorktreeDependencyDirectories.mockResolvedValueOnce(['node_modules'])
     const store = {
+      getRepos: () => [],
       getProjectHostSetups: () => [],
       setWorktreeMeta: vi.fn((_id, updates) => ({ ...updates, hostId: 'local' }))
     }
@@ -73,6 +74,7 @@ describe('materializeRuntimeLocalWorktree', () => {
       throw new Error('link failed')
     })
     const store = {
+      getRepos: () => [],
       getProjectHostSetups: () => [],
       setWorktreeMeta: vi.fn((_target: HostWorktreeTarget, updates) => ({
         ...updates,

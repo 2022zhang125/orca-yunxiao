@@ -127,7 +127,7 @@ async function collectWorkItems(
   projectId?: string
 ): Promise<YunxiaoWorkItem[]> {
   const collected: YunxiaoWorkItem[] = []
-  for (const client of getClients(selection)) {
+  for (const client of await getClients(selection)) {
     await acquire()
     try {
       const projects = projectId ? [] : await fetchProjects(client, MAX_PROJECTS_PER_LIST)
@@ -228,7 +228,7 @@ export async function getWorkItem(
   workItemId: string,
   accountId?: string
 ): Promise<YunxiaoWorkItem | null> {
-  for (const client of getClients(accountId)) {
+  for (const client of await getClients(accountId)) {
     await acquire()
     try {
       const payload = await yunxiaoRequest<unknown>(
@@ -261,7 +261,7 @@ export async function getWorkItemFile(
   fileId: string,
   accountId?: string
 ): Promise<YunxiaoWorkItemFile | null> {
-  for (const client of getClients(accountId)) {
+  for (const client of await getClients(accountId)) {
     await acquire()
     try {
       const payload = await yunxiaoRequest<unknown>(
@@ -297,7 +297,7 @@ export async function getWorkItemComments(
   workItemId: string,
   accountId?: string
 ): Promise<YunxiaoComment[]> {
-  const client = getClients(accountId)[0]
+  const client = (await getClients(accountId))[0]
   if (!client) {
     return []
   }

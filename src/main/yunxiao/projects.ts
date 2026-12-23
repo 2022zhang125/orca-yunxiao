@@ -39,7 +39,7 @@ export async function fetchProjects(
 
 export async function listProjects(accountId?: YunxiaoAccountSelection): Promise<YunxiaoProject[]> {
   const projects: YunxiaoProject[] = []
-  for (const client of getClients(accountId)) {
+  for (const client of await getClients(accountId)) {
     await acquire()
     try {
       projects.push(...(await fetchProjects(client, 200)))
@@ -57,7 +57,7 @@ export async function listWorkItemTypes(
   category: YunxiaoWorkItemCategory = 'Req',
   accountId?: string
 ): Promise<YunxiaoWorkItemType[]> {
-  const client = getClients(accountId)[0]
+  const client = (await getClients(accountId))[0]
   if (!client) {
     return []
   }

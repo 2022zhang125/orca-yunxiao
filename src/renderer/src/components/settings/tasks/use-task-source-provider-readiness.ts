@@ -8,33 +8,41 @@ import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearPro
 import { LINEAR_AGENT_SKILL_NAMES } from '@/lib/skills/installation/agent-feature-skill-names'
 import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { localPreflightContextKey } from '@/runtime/hosts/preflight/local-preflight-context-key'
-import { getProviderRuntimeContextKey } from '@/runtime/hosts/observations/provider-runtime-context'
+import {
+  getProviderRuntimeContextKey,
+  useProviderRuntimeSessionGeneration
+} from '@/runtime/hosts/observations/provider-runtime-context'
+import { recomputeOn } from '@/lib/recompute-on'
 import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { TaskProvider } from '../../../../../shared/work-items/task-providers'
 import type { TaskProviderReadiness } from './task-source-setup-state'
 
 export function useTaskSourceProviderReadiness(
   visibleProviders: readonly TaskProvider[]
 ): Record<TaskProvider, TaskProviderReadiness> {
-  const settings = useAppStore((s) => s.settings)
-  const preflightStatus = useAppStore((s) => s.preflightStatus)
-  const preflightStatusChecked = useAppStore((s) => s.preflightStatusChecked)
-  const preflightStatusContextKey = useAppStore((s) => s.preflightStatusContextKey)
-  const preflightStatusError = useAppStore((s) => s.preflightStatusError)
-  const preflightStatusLoading = useAppStore((s) => s.preflightStatusLoading)
+  const settings = useAppStoreKey('settings')
+  const preflightStatus = useAppStoreKey('preflightStatus')
+  const preflightStatusChecked = useAppStoreKey('preflightStatusChecked')
+  const preflightStatusContextKey = useAppStoreKey('preflightStatusContextKey')
+  const preflightStatusError = useAppStoreKey('preflightStatusError')
+  const preflightStatusLoading = useAppStoreKey('preflightStatusLoading')
   const expectedPreflightContextKey = useAppStore((s) =>
     localPreflightContextKey(getLocalPreflightContext(s))
   )
-  const jiraStatus = useAppStore((s) => s.jiraStatus)
-  const jiraStatusChecked = useAppStore((s) => s.jiraStatusChecked)
-  const jiraStatusContextKey = useAppStore((s) => s.jiraStatusContextKey)
-  const yunxiaoStatus = useAppStore((s) => s.yunxiaoStatus)
-  const yunxiaoStatusChecked = useAppStore((s) => s.yunxiaoStatusChecked)
-  const yunxiaoStatusContextKey = useAppStore((s) => s.yunxiaoStatusContextKey)
+  const yunxiaoStatus = useAppStoreKey('yunxiaoStatus')
+  const jiraStatus = useAppStoreKey('jiraStatus')
+  const yunxiaoStatusChecked = useAppStoreKey('yunxiaoStatusChecked')
+  const jiraStatusChecked = useAppStoreKey('jiraStatusChecked')
+  const yunxiaoStatusContextKey = useAppStoreKey('yunxiaoStatusContextKey')
+  const jiraStatusContextKey = useAppStoreKey('jiraStatusContextKey')
   const linearConnected = useLinearProviderConnected()
-  const linearStatusChecked = useAppStore((s) => s.linearStatusChecked)
-  const linearStatusContextKey = useAppStore((s) => s.linearStatusContextKey)
-  const providerRuntimeContextKey = getProviderRuntimeContextKey(settings)
+  const linearStatusChecked = useAppStoreKey('linearStatusChecked')
+  const linearStatusContextKey = useAppStoreKey('linearStatusContextKey')
+  const providerRuntimeSessionGeneration = useProviderRuntimeSessionGeneration()
+  const providerRuntimeContextKey = recomputeOn([providerRuntimeSessionGeneration], () =>
+    getProviderRuntimeContextKey(settings)
+  )
   const activeSkillRuntime = useActiveProjectSkillRuntime()
 
   const {
@@ -60,11 +68,11 @@ export function useTaskSourceProviderReadiness(
     reviewReadyForConnection &&
     preflightStatus?.glab?.installed === true &&
     preflightStatus.glab.authenticated === true
-  const jiraChecking = jiraStatusContextKey !== providerRuntimeContextKey || !jiraStatusChecked
-  const jiraConnected = !jiraChecking && jiraStatus.connected === true
   const yunxiaoChecking =
     yunxiaoStatusContextKey !== providerRuntimeContextKey || !yunxiaoStatusChecked
+  const jiraChecking = jiraStatusContextKey !== providerRuntimeContextKey || !jiraStatusChecked
   const yunxiaoConnected = !yunxiaoChecking && yunxiaoStatus.connected === true
+  const jiraConnected = !jiraChecking && jiraStatus.connected === true
   const linearChecking =
     linearStatusContextKey !== providerRuntimeContextKey || !linearStatusChecked
   // Normalization returns a new array, so memoize by provider contents.
@@ -93,21 +101,23 @@ export function useTaskSourceProviderReadiness(
         skillUnverifiable: linearSkillUnverifiable,
         visible: visible.has('linear')
       },
-      jira: {
-        connected: jiraConnected,
-        checking: jiraChecking,
-        visible: visible.has('jira')
-      },
       yunxiao: {
         connected: yunxiaoConnected,
         checking: yunxiaoChecking,
         visible: visible.has('yunxiao')
+      },
+      jira: {
+        connected: jiraConnected,
+        checking: jiraChecking,
+        visible: visible.has('jira')
       }
     }
   }, [
     githubConnected,
     gitlabConnected,
+    yunxiaoChecking,
     jiraChecking,
+    yunxiaoConnected,
     jiraConnected,
     linearChecking,
     linearConnected,
@@ -117,8 +127,6 @@ export function useTaskSourceProviderReadiness(
     linearSkillUnverifiable,
     reviewChecking,
     reviewUnavailable,
-    visibleProvidersKey,
-    yunxiaoChecking,
-    yunxiaoConnected
+    visibleProvidersKey
   ])
 }

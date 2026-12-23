@@ -57,7 +57,6 @@ export function hasStoredToken(accountId: string): boolean {
   if (cachedTokens.has(accountId)) {
     return true
   }
-  // Account selection remains synchronous; only credential writes await the shared store.
   try {
     return statSync(getTokenPath(accountId)).size > 0
   } catch {
@@ -159,7 +158,7 @@ export function writeAccountFile(file: YunxiaoAccountFile): void {
   })
 }
 
-export function readToken(accountId: string): string | null {
+export async function readToken(accountId: string): Promise<string | null> {
   const cached = cachedTokens.get(accountId)
   if (cached !== undefined) {
     return cached
@@ -170,7 +169,7 @@ export function readToken(accountId: string): string | null {
   }
   try {
     const raw = readFileSync(path)
-    const token = readStoredCredentialToken('Yunxiao', raw)
+    const token = await readStoredCredentialToken('Yunxiao', raw)
     if (token) {
       cachedTokens.set(accountId, token)
     }

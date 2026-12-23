@@ -95,7 +95,9 @@ export async function listOrganizations(
   )
 }
 
-export function getClients(selection?: YunxiaoAccountSelection | null): YunxiaoClientForAccount[] {
+export async function getClients(
+  selection?: YunxiaoAccountSelection | null
+): Promise<YunxiaoClientForAccount[]> {
   const file = getAccountFile()
   const selected = selection ?? file.selectedAccountId ?? file.activeAccountId
   const isAllSelection = selected === 'all'
@@ -103,21 +105,25 @@ export function getClients(selection?: YunxiaoAccountSelection | null): YunxiaoC
     ? file.accounts
     : file.accounts.filter((account) => account.id === (selected ?? file.activeAccountId))
 
-  return accounts.flatMap((account) => {
+  const clients: YunxiaoClientForAccount[] = []
+  for (const account of accounts) {
     let token: string | null
     try {
-      token = readToken(account.id)
+      token = await readToken(account.id)
     } catch (error) {
       // Why: under an 'all' selection one un-decryptable account must not
       // collapse reads for the healthy ones. readToken already recorded the
       // per-account credentialError for getStatus to surface.
       if (isAllSelection && error instanceof CredentialDecryptionError) {
-        return []
+        continue
       }
       throw error
     }
-    return token ? [{ account, accessToken: token }] : []
-  })
+    if (token) {
+      clients.push({ account, accessToken: token })
+    }
+  }
+  return clients
 }
 
 export function getStatus(): YunxiaoConnectionStatus {
@@ -231,7 +237,7 @@ export async function testConnection(
 ): Promise<{ ok: true; viewer: YunxiaoViewer } | { ok: false; error: string }> {
   let client: YunxiaoClientForAccount | undefined
   try {
-    client = getClients(accountId)[0]
+    client = (await getClients(accountId))[0]
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Connection failed.' }
   }

@@ -1,5 +1,8 @@
-import { AGENT_HOOK_TARGETS, type AgentHookTarget } from './agent-hook-types'
-import { TUI_AGENT_CONFIG } from '../../agent-launch/catalog/tui-agent-config'
+import { AGENT_HOOK_TARGETS, isAgentHookTarget, type AgentHookTarget } from './agent-hook-types'
+import {
+  getTuiAgentDetectCommands,
+  TUI_AGENT_CONFIG
+} from '../../agent-launch/catalog/tui-agent-config'
 import type { TuiAgent } from '../../agent-launch/catalog/tui-agent'
 
 export type ManagedAgentHookTarget = {
@@ -12,10 +15,7 @@ function target(agent: AgentHookTarget): ManagedAgentHookTarget {
   return {
     agent,
     tuiAgent: agent,
-    executableCandidates: [
-      TUI_AGENT_CONFIG[agent].detectCmd,
-      ...(TUI_AGENT_CONFIG[agent].detectCmdAliases ?? [])
-    ]
+    executableCandidates: getTuiAgentDetectCommands(TUI_AGENT_CONFIG[agent])
   }
 }
 
@@ -29,7 +29,5 @@ export function getManagedAgentHookTarget(
 }
 
 export function isManagedAgentHookTarget(value: unknown): value is AgentHookTarget {
-  return (
-    typeof value === 'string' && MANAGED_AGENT_HOOK_TARGETS.some((entry) => entry.agent === value)
-  )
+  return isAgentHookTarget(value)
 }

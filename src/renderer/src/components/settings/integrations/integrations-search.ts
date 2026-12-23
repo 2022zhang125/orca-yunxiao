@@ -13,6 +13,7 @@ export const INTEGRATION_SETTING_TARGET_IDS = {
   bitbucket: 'integrations-bitbucket',
   azuredevops: 'integrations-azure-devops',
   gitea: 'integrations-gitea',
+  yunxiao: 'integration-yunxiao',
   jira: JIRA_INTEGRATION_SECTION_ID,
   linear: LINEAR_INTEGRATION_SECTION_ID
 } as const
@@ -212,7 +213,7 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    targetSectionId: INTEGRATION_SETTING_TARGET_IDS.linear,
+    targetSectionId: INTEGRATION_SETTING_TARGET_IDS.yunxiao,
     title: translate(
       'auto.components.settings.integrations.search.yunxiao_title',
       '云效 Integration'
@@ -253,6 +254,7 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
+    targetSectionId: INTEGRATION_SETTING_TARGET_IDS.linear,
     title: translate(
       'auto.components.settings.integrations.search.d905b3ecee',
       'Linear integration'

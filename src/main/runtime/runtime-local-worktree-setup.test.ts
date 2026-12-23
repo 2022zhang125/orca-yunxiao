@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../workspace-hooks/hooks', () => ({
-  loadHooks: () => null,
+  loadHooksAsync: async () => null,
   runHook: mocks.runHook
 }))
 

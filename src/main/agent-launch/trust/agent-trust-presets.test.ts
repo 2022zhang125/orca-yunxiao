@@ -8,6 +8,7 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
+import { parseJsonWithoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,8 +38,12 @@ vi.mock('../../codex/trust/project-trust/codex-project-trust-worker-spawn', asyn
   ).codexProjectTrustTestWorker.factory
 }))
 
-const { markClaudeProjectMcpTrusted, markCodexProjectTrusted, markCopilotFolderTrusted } =
-  await import('./agent-trust-presets')
+const {
+  markClaudeProjectMcpTrusted,
+  markAntigravityWorkspaceTrusted,
+  markCodexProjectTrusted,
+  markCopilotFolderTrusted
+} = await import('./agent-trust-presets')
 const { runExclusivelyForCodexTrustConfig } =
   await import('../../codex/trust/toml/codex-trust-config-mutation-queue')
 const { getLocalCodexTrustConfigFiles } =
@@ -276,3 +281,33 @@ describe('markClaudeProjectMcpTrusted', () => {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
+
+const tempDirs: string[] = []
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  vi.unstubAllEnvs()
+})
+
+describe('markAntigravityWorkspaceTrusted', () => {
+  it('records trust when the settings.json starts with a UTF-8 BOM', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orca-antigravity-trust-'))
+    tempDirs.push(dir)
+    const workspace = join(dir, 'workspace')
+    const configDir = join(dir, 'home', '.gemini', 'antigravity-cli')
+    const configPath = join(configDir, 'settings.json')
+    mkdirSync(workspace)
+    mkdirSync(configDir, { recursive: true })
+    writeFileSync(configPath, `\uFEFF${JSON.stringify({ trustedWorkspaces: [], otherKey: 1 })}`)
+    vi.stubEnv('ORCA_USER_DATA_PATH', join(dir, 'user-data'))
+
+    markAntigravityWorkspaceTrusted(workspace, join(dir, 'home'))
+
+    expect(parseJsonWithoutByteOrderMark(readFileSync(configPath, 'utf-8'))).toEqual({
+      trustedWorkspaces: [realpathSync.native(workspace)],
+      otherKey: 1
+    })
+  })
+})

@@ -15,7 +15,7 @@ export async function addWorkItemComment(
   body: string,
   accountId?: string
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const client = getClients(accountId)[0]
+  const client = (await getClients(accountId))[0]
   if (!client) {
     return { ok: false, error: NOT_CONNECTED }
   }
@@ -61,7 +61,7 @@ export async function updateWorkItem(
   updates: YunxiaoWorkItemUpdate,
   accountId?: string
 ): Promise<YunxiaoMutationResult> {
-  const client = getClients(accountId)[0]
+  const client = (await getClients(accountId))[0]
   if (!client) {
     return { ok: false, error: NOT_CONNECTED }
   }
@@ -88,7 +88,7 @@ export async function updateWorkItem(
 export async function createWorkItem(
   args: YunxiaoCreateWorkItemArgs
 ): Promise<YunxiaoCreateWorkItemResult> {
-  const client = getClients(args.accountId)[0]
+  const client = (await getClients(args.accountId))[0]
   if (!client) {
     return { ok: false, error: NOT_CONNECTED }
   }
