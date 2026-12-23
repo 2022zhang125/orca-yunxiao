@@ -203,8 +203,8 @@ export class RuntimeEdgeCommandController {
       ...args.screencast,
       getCommands: () => args.getBrowserCommands?.() ?? this.browser
     }
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the bound name lists are checked against the classes above; spreading loses their key types.
     const yunxiao = new RuntimeYunxiaoCommands()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the bound name lists are checked against the classes above; spreading loses their key types.
     this.surface = {
       yunxiaoConnect: yunxiao.yunxiaoConnect.bind(yunxiao),
       yunxiaoDisconnect: yunxiao.yunxiaoDisconnect.bind(yunxiao),
