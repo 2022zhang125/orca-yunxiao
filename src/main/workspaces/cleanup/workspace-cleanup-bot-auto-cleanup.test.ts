@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { PRInfo } from '../../../shared/github/pull-requests/pull-request-types'
@@ -88,7 +88,8 @@ function createRealGitRepoAndWorktree(options?: {
   const root = makeTempDir('orca-bot-cleanup-')
   const remotePath = join(root, 'remote.git')
   const repoPath = join(root, 'repo')
-  const worktreePath = join(root, 'wt-bot')
+  // Git for Windows lists drive checkouts with forward slashes.
+  const worktreePath = join(root, 'wt-bot').split(sep).join('/')
   const branch = options?.branch ?? 'bot/task-1'
   const env = testGitEnv()
   execFileSync('git', ['init', '--bare', remotePath], { encoding: 'utf8', env })

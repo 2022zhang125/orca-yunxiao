@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
@@ -89,7 +89,8 @@ function createFeatureWorktree(branch: string): {
 } {
   const root = makeTempDir('orca-bot-safety-')
   const repoPath = join(root, 'repo')
-  const worktreePath = join(root, 'wt-bot')
+  // Git for Windows lists drive checkouts with forward slashes.
+  const worktreePath = join(root, 'wt-bot').split(sep).join('/')
   execFileSync('git', ['init', '-b', 'main', repoPath], { encoding: 'utf8', env: testGitEnv() })
   writeFileSync(join(repoPath, 'README.md'), 'init\n')
   git(repoPath, ['add', 'README.md'])
