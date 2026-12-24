@@ -41,6 +41,9 @@ import { WorkspaceCleanupRunner } from './workspace-cleanup-runner'
 import { readWorkspaceCleanupRunHistory } from './workspace-cleanup-run-history'
 import { peekWorktreeMetaForHost } from '../../persistence/loading-store/worktree-metadata/worktree-identity-metadata'
 import { deleteBranchAfterWorktreeRemoval } from '../../git/worktrees/removal/worktree-branch-removal'
+import { installRealWorkerThreadChildProcesses } from '../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
+
+installRealWorkerThreadChildProcesses()
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -425,6 +428,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
     ).toEqual({ action: 'keep', cause: 'no-rule-matched' })
   })
 
+  // Creating and rechecking seven real Git worktrees can exceed 30 seconds on Windows.
   it('removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations', async () => {
     const settled = createRealGitRepoAndWorktree({ branch: 'bot/settled', commitFeature: true })
     const settledHead = git(settled.worktreePath, ['rev-parse', 'HEAD'])
@@ -562,7 +566,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       })
       expect(existsSync(wt.worktreePath)).toBe(true)
     }
-  })
+  }, 90_000)
 
   it.each([
     { change: 'active dispatch', outcome: 'kept' },
