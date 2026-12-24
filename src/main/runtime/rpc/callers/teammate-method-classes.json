@@ -1367,7 +1367,22 @@
     "workspaceSpace.getAnalysisPage",
     "worktree.persistSortOrder",
     "worktree.releaseBotHome",
-    "worktree.resolveCallerParent"
+    "worktree.resolveCallerParent",
+    "yunxiao.addWorkItemComment",
+    "yunxiao.connect",
+    "yunxiao.createWorkItem",
+    "yunxiao.disconnect",
+    "yunxiao.getWorkItem",
+    "yunxiao.getWorkItemFile",
+    "yunxiao.listProjects",
+    "yunxiao.listWorkItemTypes",
+    "yunxiao.listWorkItems",
+    "yunxiao.searchWorkItems",
+    "yunxiao.selectAccount",
+    "yunxiao.status",
+    "yunxiao.testConnection",
+    "yunxiao.updateWorkItem",
+    "yunxiao.workItemComments"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

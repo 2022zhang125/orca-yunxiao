@@ -89,7 +89,8 @@ function YunxiaoList({ model }: { model: ReturnType<typeof useTaskPageYunxiao> }
         </div>
         <div className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
           {t('auto.components.TaskPage.shownCount', '{{count}} shown', {
-            count: model.workItems.length
+            count: model.workItems.length,
+            defaultValue_one: '{{count}} shown'
           })}
         </div>
         {model.loadingVisible ? (

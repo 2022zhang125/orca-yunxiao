@@ -45,9 +45,9 @@ export async function restrictWindowsDirectoryAsync(dirPath: string): Promise<bo
 }
 
 /** Restricts one file on the thread pool; never rejects, resolves whether the DACL holds. */
-export function restrictWindowsFile(filePath: string): Promise<boolean> {
-  const security = securityFor(filePath)
-  return security ? restrictAsync(security, filePath, false) : Promise.resolve(false)
+export async function restrictWindowsFile(filePath: string): Promise<boolean> {
+  const security = loadedSecurityFor(filePath, await loadWindowsSecurityAsync())
+  return security ? restrictAsync(security, filePath, false) : false
 }
 
 /** Verifies and, only when that fails, rewrites the DACL on the calling thread. */
@@ -153,7 +153,13 @@ function violationOf(
 let reportedLoadFailure = false
 
 function securityFor(targetPath: string): WindowsSecurity | null {
-  const loaded = loadWindowsSecurity()
+  return loadedSecurityFor(targetPath, loadWindowsSecurity())
+}
+
+function loadedSecurityFor(
+  targetPath: string,
+  loaded: WindowsSecurity | { error: string }
+): WindowsSecurity | null {
   if ('error' in loaded) {
     // Once per process: a missing addon is a packaging fault, and every secure write would repeat it.
     if (!reportedLoadFailure) {
